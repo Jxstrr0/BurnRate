@@ -21,6 +21,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: the Job button on the bench | 1.6.1.0 | Done |
 | After 1.0: visit counts | 1.6.1.1 | Done |
 | After 1.0: hints, motor library, personal bests, balance pass | 1.7.0.0 | Done |
+| After 1.0: the Longlight Passport stamp | 1.7.1.0 | Done |
 
 ## 1.7.1.0 — The Longlight Passport
 

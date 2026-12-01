@@ -14,7 +14,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 const ROOT = __dirname, FILES = ["save.js", "savecode.js"].map(f => path.join(ROOT, "src", "app", f));
-const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings"];
+const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings", "brn-passport"];   // brn-passport: the Longlight Passport stamp (app/passport.js), rebuilt from the save on every save, never backed up
 
 /* ---- the real sim, to make realistic careers ---- */
 function loadSim() {

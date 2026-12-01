@@ -68,7 +68,7 @@ function loadSave(){const o=readKey(SAVE_KEY);if(o&&!hydrate(o))toast("The save 
 let saveT=0;
 function save(now){clearTimeout(saveT);if(!now){saveT=setTimeout(()=>save(true),400);return true;}
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));}catch(e){toast("This browser wouldn't save the game (storage full or blocked).");return false;}
-  if(typeof buSaved==="function")buSaved();return true;}
+  if(typeof buSaved==="function")buSaved();if(typeof ppSync==="function")ppSync();return true;}   // ppSync: app/passport.js keeps the Longlight Passport stamp
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&saveT)save(true);});
 addEventListener("pagehide",()=>{if(saveT)save(true);});
 

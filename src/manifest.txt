@@ -65,5 +65,7 @@ app/report.js
 app/coach.js
 app/share.js
 app/debug.js
+app/passport-stamp.js
+app/passport.js
 app/boot.js
 html/tail.html

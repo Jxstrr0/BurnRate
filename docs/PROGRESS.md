@@ -22,6 +22,18 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: visit counts | 1.6.1.1 | Done |
 | After 1.0: hints, motor library, personal bests, balance pass | 1.7.0.0 | Done |
 
+## 1.7.1.0 — The Longlight Passport
+
+Kelbo picked finishing the Passport for every game on the studio site (1 December 2026).
+
+- Burn Rate sends a stamp to the [Longlight Passport](https://longlight.games/passport): contracts delivered, A grades,
+  tier, reputation and motors fired, plus `career_complete` once the capstone tender is delivered. Numbers only: never
+  the company name or anything about a propellant.
+- `src/app/passport.js` builds it; `save()` keeps it under a new key, `brn-passport` (Kelbo's yes: the Passport pick).
+  It's rebuilt from the save every time, so it's not backed up (`PHONE_ONLY` in `check-savecode.js`).
+- The Saves sheet has an **Add to Longlight Passport** button. `passport-stamp.html` at the repo root is the studio
+  kit's bridge page (only its key changed); `src/app/passport-stamp.js` is the kit, unchanged.
+
 ## 1.7.0.2 — Backup codes and the offline cache have size limits
 
 From the studio's third security test (19 November 2026). Two things a stranger could do to a player's phone, both

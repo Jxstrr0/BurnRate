@@ -146,8 +146,10 @@ function savesSheet(){
     <h3>Save slots</h3><ul class="slots">${rows.join("")}</ul>
     <h3>Backups</h3><div class="row wrap"><button type="button" class="btn" data-bu="file">Save a backup file</button><button type="button" class="btn" data-bu="load">Load a backup file</button>
     <button type="button" class="btn" data-bu="backup">Copy a backup code</button><button type="button" class="btn" data-bu="restore">Paste a backup code</button></div>
-    <p class="hint" data-bk-store hidden></p>`);
-  buStoreLine();}
+    <p class="hint" data-bk-store hidden></p>${ppSupported()?`
+    <h3>Longlight Passport</h3><div class="row wrap"><button type="button" class="btn" id="ppAdd" style="border-color:#D97757">Add to Longlight Passport</button></div>
+    <p class="hint">Puts your best numbers (contracts delivered, A grades, tier) on the Longlight Passport with the studio's other games. Opens longlight.games in a new tab.</p>`:""}`);
+  buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);}   // app/passport.js
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");if(!b)return;const d=b.dataset;
   if(d.slotSave){const i=+d.slotSave;if(slotInfo(i)&&!confirm(`Overwrite slot ${i}?`))return;
     if(saveSlot(i)){toast(`Saved to slot ${i}`);savesSheet();}else toast("This browser wouldn't save (storage full or blocked).");}

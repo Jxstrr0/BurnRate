@@ -117,7 +117,7 @@ function buRead(text){
 function buWrite(d){
   cleanText(d);   // a code can come from anyone: what goes into storage only ever holds plain words (app/save.js)
   const keys=[[BU_KEY,d.save]];for(let i=1;i<=SLOTS;i++)keys.push([slotKey(i),d.slots[i-1]||null]);
-  if(d.lib){const here=buStored(LIB_KEY);keys.push([LIB_KEY,libMerge(here&&libOk(here)?here:freshLib(),d.lib)]);}
+  if(d.lib){const here=buStored(LIB_KEY);libTrim(here);keys.push([LIB_KEY,libMerge(here&&libOk(here)?here:freshLib(),d.lib)]);}
   const old=[];
   try{for(const [k] of keys)old.push([k,localStorage.getItem(k)]);}catch(e){return false;}
   try{for(const [k,v] of keys){if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(v));}return true;}

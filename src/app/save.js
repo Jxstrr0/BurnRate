@@ -26,7 +26,14 @@ function careerOk(c){
   if("retender"in c&&!isObj(c.retender))return false;
   if("won"in c&&!isNum(c.won))return false;
   for(const id in c.jobs){const j=c.jobs[id];if(!isObj(j)||!isNum(j.due)||!isNum(j.pay)||!isNum(j.n))return false;}
+  /* the stands it leases and each logbook line name things the game has (1.7.1.1): a stand that isn't one stopped the
+     work orders opening, a slot that isn't one stopped the logbook, and a line's lot is how many firings its report
+     replays, so it is never more than a tender's own lot */
+  for(const k in c.stands)if(!ownKey(BURN_SIM.STANDS,k))return false;
+  for(const e of c.log)if(!logOk(e))return false;
   return true;}
+const ownKey=(o,k)=>typeof k==="string"&&Object.prototype.hasOwnProperty.call(o,k);
+const logOk=e=>isObj(e)&&ownKey(BURN_SIM.SLOTS,e.slot)&&(e.lot==null||Number.isInteger(e.lot)&&e.lot>=1&&e.lot<=BURN_SIM.CAREER.lot.n);
 /* the Daily Spec's state (app/daily.js): today's run and the last 60 days' best grades */
 function dailyOk(o){return o==null||isObj(o)&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&isNum(o.n)&&isNum(o.bestN)&&typeof o.marks==="string"&&
   (o.best==null||/^[ABC]$/.test(o.best))&&isObj(o.design)&&designOk(o.design);}
@@ -78,21 +85,25 @@ addEventListener("pagehide",()=>{if(saveT)save(true);});
             bests:{job id:{l (the best grade, "A" "B" or "C"), n (the fewest firings it took to deliver), at (ms)}}}
    Up to LIB_MAX motors. Backup codes carry it (app/savecode.js), and a restore merges it into this phone's rather than
    replacing it: a motor saved here is never lost to an older code. Every storage call is in try/catch. ---- */
-const LIB_KEY="brn-library",LIB_MAX=12,LIB_NAME=40;
+const LIB_KEY="brn-library",LIB_MAX=12,LIB_NAME=40,LIB_DES=24;   // LIB_DES: a designation is a class letter and a number
 const freshLib=()=>({v:1,motors:[],bests:{}});
 let LIB=freshLib();
 function libOk(o){if(!isObj(o)||o.v!==1||!Array.isArray(o.motors)||o.motors.length>LIB_MAX*2||!isObj(o.bests))return false;
-  for(const m of o.motors)if(!isObj(m)||typeof m.name!=="string"||!isObj(m.d)||!designOk(m.d)||!isNum(m.at))return false;
+  for(const m of o.motors)if(!isObj(m)||typeof m.name!=="string"||libLong(m)||!isObj(m.d)||!designOk(m.d)||!isNum(m.at))return false;
   for(const k in o.bests){const b=o.bests[k];if(!isObj(b)||!/^[ABC]$/.test(b.l)||!isNum(b.n)||b.n<1)return false;}
   return true;}
-function loadLib(){const o=readKey(LIB_KEY);LIB=o&&libOk(o)?cleanText(o):freshLib();}
+/* a motor named longer than the game ever names one (1.7.1.1). A code holding one is refused; a library that already
+   took some in keeps its other motors: libTrim drops the long ones and says how many went */
+const libLong=m=>isObj(m)&&(typeof m.name==="string"&&m.name.length>LIB_NAME||m.des!=null&&(typeof m.des!=="string"||m.des.length>LIB_DES));
+function libTrim(o){if(!isObj(o)||!Array.isArray(o.motors))return 0;const n=o.motors.length;o.motors=o.motors.filter(m=>!libLong(m));return n-o.motors.length;}
+function loadLib(){const o=readKey(LIB_KEY),cut=libTrim(o),ok=!!o&&libOk(o);LIB=ok?cleanText(o):freshLib();if(cut&&ok)saveLib();}
 function saveLib(){try{localStorage.setItem(LIB_KEY,JSON.stringify(LIB));return true;}
   catch(e){toast("This browser wouldn't save your motors (storage full or blocked).");return false;}}
 const gradeBetter=(a,b)=>"ABC".indexOf(a)<"ABC".indexOf(b);
 /* two libraries made one: a's motors first, then b's that a doesn't have, up to LIB_MAX; each job's best grade and
    fewest firings from either */
 function libMerge(a,b){const o=freshLib(),seen=new Set();
-  for(const m of a.motors.concat(b.motors)){const k=m.name+"|"+JSON.stringify(m.d);if(seen.has(k)||o.motors.length>=LIB_MAX)continue;seen.add(k);o.motors.push(JSON.parse(JSON.stringify(m)));}
+  for(const m of a.motors.concat(b.motors)){if(libLong(m))continue;const k=m.name+"|"+JSON.stringify(m.d);if(seen.has(k)||o.motors.length>=LIB_MAX)continue;seen.add(k);o.motors.push(JSON.parse(JSON.stringify(m)));}
   for(const L of[a,b])for(const id in L.bests){const x=L.bests[id],y=o.bests[id];
     o.bests[id]=y?{l:gradeBetter(x.l,y.l)?x.l:y.l,n:Math.min(x.n,y.n),at:Math.max(x.at||0,y.at||0)}:Object.assign({},x);}
   return cleanText(o);}

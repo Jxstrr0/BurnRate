@@ -190,6 +190,7 @@ function undoFiring(){const L=GAME.last;if(!L)return;
 function lotView(fires,gl){const i=gl.grades.findIndex(g=>!g.pass);return{fires,gl,sel:i<0?0:i};}
 /* a logbook entry's report: the same motor, conditions and seed fire the same, so the report comes back exactly */
 function replayFiring(e){
+  if(!logOk(e))return;   // a slot the game has and a lot no bigger than a tender's (app/save.js, 1.7.1.1)
   const c=BURN_SIM.contractById(e.key),tG=e.tGrain??BURN_SIM.SLOTS[e.slot].tGrain,cond={tGrain:tG,logRate:e.rate};
   const fires=e.lot&&c?BURN_SIM.fireLot(e.design,BURN_SIM.standCond(c,cond),e.seed,e.lot):[shoot(c,e.design,cond,e.seed)],f=fires[0];if(!f.ok)return;
   const gl=e.lot&&c?BURN_SIM.gradeLot(c,fires):null;

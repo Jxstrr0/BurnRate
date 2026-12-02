@@ -44,7 +44,7 @@ function load() {
     "\n;globalThis.freshSave=freshSave;globalThis.__get=()=>S;globalThis.__set=v=>{S=v;};globalThis.__lib=()=>LIB;";
   const ctx = {
     localStorage: fakeStorage(), TextEncoder, TextDecoder, Uint8Array, JSON, Math, Date,
-    VERSION: "test", toasts: [], toast(m) { ctx.toasts.push(m); },
+    VERSION: "test", BURN_SIM: SIM, toasts: [], toast(m) { ctx.toasts.push(m); },
     document: { addEventListener() {}, hidden: false, querySelectorAll: () => [] }, addEventListener() {},
     setTimeout: () => 0, clearTimeout() {}, navigator: {}, globalThis: null
   };
@@ -317,6 +317,38 @@ check("the motor library: a restore merges it into this phone's (motors kept, th
   for (const l of [{ v: 2, motors: [], bests: {} }, { v: 1, motors: {}, bests: {} }, { v: 1, motors: [{ name: "x", d: null, at: 1 }], bests: {} },
     { v: 1, motors: [], bests: { x: { l: "D", n: 1 } } }, { v: 1, motors: [], bests: { x: { l: "A", n: 0 } } }])
     assert.strictEqual(msg(a, pack(a, { v: 1, save: game(), slots: [], lib: l })), "bad", JSON.stringify(l));
+});
+check("a save naming a stand or slot the game hasn't, or a lot bigger than a tender's, is refused; one that names real ones loads (1.7.1.1)", () => {
+  const a = load(); const running = (live(a, game()), a.__get());
+  const withCar = f => { const g = game(); f(g.career); return g; };
+  const bad = [
+    withCar(c => { c.stands.zz = true; }), withCar(c => { c.stands.constructor = true; }),
+    withCar(c => { c.log[0].slot = "nope"; }), withCar(c => { c.log[0].slot = "toString"; }), withCar(c => { delete c.log[0].slot; }),
+    withCar(c => { c.log[0].lot = 1e9; }), withCar(c => { c.log[0].lot = SIM.CAREER.lot.n + 1; }), withCar(c => { c.log[0].lot = 0; }),
+    withCar(c => { c.log[0].lot = 2.5; }), withCar(c => { c.log[0].lot = "5"; }), withCar(c => { c.log.push("a line"); })];
+  for (const o of bad) { assert.strictEqual(a.hydrate(o), false, JSON.stringify(o.career.log[0]).slice(0, 80)); assert.strictEqual(a.__get(), running); }
+  for (const o of bad) assert.strictEqual(msg(a, pack(a, { v: 1, save: o, slots: [] })), "bad");
+  const good = withCar(c => { for (const s in SIM.STANDS) c.stands[s] = false; c.log.forEach((e, i) => { e.slot = Object.keys(SIM.SLOTS)[i % 4]; });
+    c.log[0].lot = SIM.CAREER.lot.n; c.log[0].fails = 1; c.log[1].lot = null; });
+  assert.strictEqual(a.hydrate(good), true);
+  assert.deepStrictEqual(plain(a.__get().career), plain(good.career));
+});
+check("the motor library: a code with a motor named longer than the game names one is refused; a phone that took some in keeps its other motors (1.7.1.1)", () => {
+  const a = load(); seed(a.localStorage);
+  const long = (name, des) => { const l = lib("Ok", 2); l.motors.push(Object.assign(plain(l.motors[0]), { name, des })); return l; };
+  for (const l of [long("x".repeat(41), "G55"), long("Fine", "G".repeat(25)), long("Fine", 7)])
+    assert.strictEqual(msg(a, pack(a, { v: 1, save: game(), slots: [], lib: l })), "bad", JSON.stringify(l.motors[2]).slice(0, 60));
+  assert.strictEqual(msg(a, pack(a, { v: 1, save: game(), slots: [], lib: long("x".repeat(40), "G".repeat(24)) })), "ok", "40 characters, the game's own limit, pass");
+  /* a phone whose library already holds long names (taken in before 1.7.1.1): they go, the rest stay, and storage is rewritten */
+  const hit = lib("Mine", 3); for (let i = 0; i < 4; i++) hit.motors.push(Object.assign(plain(hit.motors[0]), { name: i + "y".repeat(5000) }));
+  const b = load(); b.localStorage.setItem("brn-library", JSON.stringify(hit)); b.loadLib();
+  assert.deepStrictEqual(plain(b.__lib().motors).map(m => m.name), ["Mine 1", "Mine 2", "Mine 3"]);
+  assert.deepStrictEqual(JSON.parse(b.localStorage.getItem("brn-library")).motors.length, 3, "the long ones are gone from storage too");
+  /* and a restore onto such a phone merges only the short ones */
+  a.loadLib(); live(a, game()); const code = a.buCode();
+  const c = load(); c.localStorage.setItem("brn-library", JSON.stringify(hit));
+  assert(c.buWrite(c.buRead(code).data));
+  assert.deepStrictEqual(JSON.parse(c.localStorage.getItem("brn-library")).motors.map(m => m.name), ["Mine 1", "Mine 2", "Mine 3", "Here 1", "Here 2"]);
 });
 check("personal bests: the best grade and the fewest firings are kept, and an aborted firing puts the old record back", () => {
   const a = load(); a.loadLib();

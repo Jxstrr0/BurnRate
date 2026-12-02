@@ -22,6 +22,26 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: visit counts | 1.6.1.1 | Done |
 | After 1.0: hints, motor library, personal bests, balance pass | 1.7.0.0 | Done |
 | After 1.0: the Longlight Passport stamp | 1.7.1.0 | Done |
+| After 1.0: security fixes (motor names, logbook lots, stands) | 1.7.1.1 | Done |
+
+## 1.7.1.1 — A pasted code can't fill the motor list or freeze a report
+
+From the studio's security round of 2 December 2026. Three things a code from a stranger could do, all now closed.
+Nothing changes for normal play, and no save changes.
+
+- A code could carry motors with very long names. A restore merges a code's motors into the phone's, so they stayed
+  after a reload and could fill the phone's storage until the game couldn't save. A motor whose name is longer than
+  the game's own 40 characters (or whose designation is longer than 24) now makes the code read as broken
+  (`libOk`, `LIB_DES` in `src/app/save.js`). A phone that already took some in keeps its other motors: `loadLib` drops
+  the long ones and saves the rest (`libTrim`), and a restore drops them before merging (`libMerge`, `buWrite`).
+- A logbook line says how many firings its report replays, and that number wasn't checked, so tapping a doctored line
+  could keep the page busy for a very long time. A line must now name a real firing slot and a lot no bigger than a
+  tender's own (`logOk` in `careerOk`, and again in `replayFiring`, `src/app/game.js`).
+- A career could name a stand the game doesn't have, which stopped the work orders opening. `careerOk` now refuses
+  it.
+- Two new checks in `check-savecode.js` (25 in all). Real saves made on 1.6.1.1, 1.7.0.2 and 1.7.1.0 (careers at tier
+  4 with every slot and a tender's lot, slots and a motor library) plus the round's own saves, 21 in all, load into
+  exactly the same game on 1.7.1.0 and 1.7.1.1, and every logbook line's report still opens.
 
 ## 1.7.1.0 — The Longlight Passport
 

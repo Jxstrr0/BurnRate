@@ -6,7 +6,7 @@
    1.7.0.2: a media file is saved once, under its plain address (anything after a "?" is ignored, and opening a file as a
    page saves nothing), so the cache can't be filled with copies of one file. */
 "use strict";
-const CACHE = "brn-shell-v1.7.1.1-b53f732e0c", MEDIA = "brn-media-2bab1a38";
+const CACHE = "brn-shell-v1.7.2.0-f1e34d6747", MEDIA = "brn-media-2bab1a38";
 const PRECACHE = ["index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","icons/icon.svg","fonts/martian-mono-cyrillic-400-normal.woff2","fonts/martian-mono-latin-400-normal.woff2","fonts/martian-mono-latin-600-normal.woff2","fonts/saira-semi-condensed-latin-400-normal.woff2","fonts/saira-semi-condensed-latin-600-normal.woff2","fonts/saira-semi-condensed-latin-700-normal.woff2","fonts/saira-stencil-one-latin-400-normal.woff2","assets/studio/longlight-logo-dark.png","assets/studio/longlight-logo-dark.svg","assets/studio/longlight-logo-light.png","assets/studio/longlight-logo-light.svg","lib/three.min.js"];
 const BASE = new URL("./", self.location).pathname;
 self.addEventListener("install", e => {

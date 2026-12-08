@@ -4,7 +4,7 @@
    Storage (plan section 11.3): every key starts "brn-": brn-settings (this phone only), brn-save (the game,
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.7.3.0";
+const VERSION="1.7.4.0";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -33,7 +33,7 @@ function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on"
    and left in place when it closes; the next sheet reuses it. ---- */
 let sheetBack=null,sheetPushed=false;
 const sheetOn=()=>$("sheet").classList.contains("on");
-function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;
+function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
   const ob=$("sheetBody"),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;sheetHist();
   $("sheet").classList.add("on");$("scrim").classList.add("on");$("sheetBody").scrollTop=0;$("sheetClose").focus({preventScroll:true});}
 function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;}

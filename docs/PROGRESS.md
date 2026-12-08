@@ -25,6 +25,17 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: security fixes (motor names, logbook lots, stands) | 1.7.1.1 | Done |
 | After 1.0: a Support Longlight link on the report | 1.7.2.0 | Done |
 | After 1.0: a tidier Saves sheet and cloud backup | 1.7.3.0 | Done |
+| After 1.0: one settings layout in every Longlight game | 1.7.4.0 | Done |
+
+## 1.7.4.0 — One settings layout in every Longlight game
+
+Kelbo asked for the same settings layout in every game, built round the saves and easy to use, with each game keeping
+its own look (8 December 2026). Settings (`src/app/menu.js`) now opens on a Saves card: On this phone, Backup code and
+Cloud backup, each with its state, and a "Safe in N places" or "Only on this phone" badge. A row opens the Saves and
+backups sheet at that part, with a "‹ Settings" button in the header to come back. Under it the settings sit in folds in
+the shared order Sound, Display, Game, Help and about (Burn Rate has no controls to set, so that fold is left out), one
+open at a time, each closed fold saying what is set. The foot has Support Longlight and the version and credit line.
+Every old setting is still there, only grouped. No sim change, no save change.
 
 ## 1.7.3.0 — A tidier Saves sheet and cloud backup
 

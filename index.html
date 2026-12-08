@@ -435,6 +435,29 @@ textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10
 .best{color:var(--good);font-weight:600}
 .rp-best{margin:8px 0 0}.rp-best.new b{color:var(--good)}
 .rp-hint{border-left:4px solid var(--hazard)}.rp-hint h3{margin-top:0}.rp-hint p{margin:0 0 8px}
+
+/* Settings in the shared Longlight menu layout (app/menu.js, 1.7.4.0): the Saves card, the folds and the foot, in Burn Rate's own colours */
+#sheet header #sheetPrev{flex:none;margin-right:8px;min-height:44px}#sheet header #sheetPrev+h2{flex:1}
+.msaves{padding:0;margin:0 0 12px;overflow:hidden}
+.mhd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 8px}.mhd h3{margin:0;font-family:var(--sign);font-weight:400;letter-spacing:.04em}
+.mbadge{font:600 .75rem/1.2 var(--mono);padding:5px 9px;border-radius:999px;border:1.5px solid currentColor}
+.mbadge.ok{color:var(--good)}.mbadge.warn{color:var(--warn)}
+.mrow{display:flex;align-items:center;width:100%;min-height:56px;padding:8px 16px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.mrow>span{flex:1;display:grid;gap:2px}.mrow b{font-weight:600}.mrow small{font-size:.82rem;color:var(--muted)}.mrow small.warn{color:var(--warn)}
+.mrow::after{content:"›";font-size:1.4rem;color:var(--muted);padding-left:8px}
+.mrow:active{background:var(--accentBg)}.mrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mfold{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:0 0 8px}
+.mfold summary{display:flex;align-items:center;gap:8px;min-height:56px;padding:6px 16px;cursor:pointer;list-style:none}
+.mfold summary::-webkit-details-marker{display:none}
+.mfold summary b{flex:none;font-weight:600}.mfold summary small{flex:1;text-align:right;font-size:.82rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mfold summary::after{content:"›";font-size:1.4rem;color:var(--muted);transition:transform .15s}.mfold[open] summary::after{transform:rotate(90deg)}
+.mfold[open] summary small{visibility:hidden}
+.mfold summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r)}
+.mfbody{padding:4px 16px 12px;border-top:1px solid var(--line)}.mfbody .seg-f:first-child{margin-top:10px}
+.mfbody a{color:var(--accent)}
+.mfoot{text-align:center;margin:14px 0 0}.mfoot a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:.85rem;color:var(--muted);text-decoration:underline}
+.mfoot p{margin:2px 0 0;font:.72rem/1.4 var(--mono);color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.mfold summary::after{transition:none}}
 </style>
 
 <div id="app">
@@ -507,7 +530,7 @@ textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10
 </div>
 
 <div id="scrim"></div>
-<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><h2 id="sheetTitle"></h2><button type="button" class="btn sm" id="sheetClose">Close</button></header><div id="sheetBody"></div></section>
+<section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><button type="button" class="btn sm" id="sheetPrev" hidden>‹ Settings</button><h2 id="sheetTitle"></h2><button type="button" class="btn sm" id="sheetClose">Close</button></header><div id="sheetBody"></div></section>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ===================== Burn Rate: motor sim core =====================
@@ -3772,7 +3795,7 @@ return{unlock,setOn,stop,beep,voice:{lang:voiceLang,preload:voicePreload,ready:v
    Storage (plan section 11.3): every key starts "brn-": brn-settings (this phone only), brn-save (the game,
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.7.3.0";
+const VERSION="1.7.4.0";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -3801,7 +3824,7 @@ function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on"
    and left in place when it closes; the next sheet reuses it. ---- */
 let sheetBack=null,sheetPushed=false;
 const sheetOn=()=>$("sheet").classList.contains("on");
-function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;
+function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
   const ob=$("sheetBody"),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;sheetHist();
   $("sheet").classList.add("on");$("scrim").classList.add("on");$("sheetBody").scrollTop=0;$("sheetClose").focus({preventScroll:true});}
 function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;}
@@ -3969,45 +3992,7 @@ function gfxPlace(id){
   return GFX.places[id]=GFX.p.then(()=>GFX.state!=="ready"?false:fetch(PLACE_GLB[id]).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
     .then(b=>BURN_VIS.s3.addPlace(id,b))).catch(e=>{console.warn("3D place unavailable:",id,e&&e.message);delete GFX.places[id];return false;});}
 const gfxStand=st=>STAND_GLB[st]?gfxPlace(STAND_GLB[st]):Promise.resolve(true);
-/* the settings sheet (title screen): theme, graphics, sound and vibration */
-function settingsSheet(){
-  const g=SETTINGS.gfx||"auto",st=GFX.state==="failed"?`<p class="hint">This phone couldn't start the 3D stand, so the 2D one is used.</p>`:"";
-  const onOff=(key,label,note)=>`<fieldset class="seg-f"><legend>${label}</legend><div class="seg two" role="radiogroup" aria-label="${label}">${[[true,"On"],[false,"Off"]].map(([v,n])=>
-      `<button type="button" role="radio" aria-checked="${SETTINGS[key]===v}" data-set="${key}" data-v="${v}" class="btn sm${SETTINGS[key]===v?" on":""}">${n}</button>`).join("")}</div>${note}</fieldset>`;
-  const th=SETTINGS.theme||"light";const vc=SETTINGS.voice||"en";
-  openSheet("Settings",`<fieldset class="seg-f"><legend>Theme</legend><div class="seg three" role="radiogroup" aria-label="Theme">${THEME_OPTS.map(([k,n])=>
-      `<button type="button" role="radio" aria-checked="${k===th}" data-theme-set="${k}" class="btn sm${k===th?" on":""}">${n}</button>`).join("")}</div>
-    <p class="hint">Night shift is the blockhouse after dark. Match phone follows your phone's dark mode.</p></fieldset>`+
-    `<fieldset class="seg-f"><legend>Graphics</legend><div class="seg" role="radiogroup" aria-label="Graphics">${GFX_OPTS.map(([k,n])=>
-      `<button type="button" role="radio" aria-checked="${k===g}" data-gfx="${k}" class="btn sm${k===g?" on":""}">${n}</button>`).join("")}</div>
-    <p class="hint" id="gfxNote">${esc(GFX_OPTS.find(o=>o[0]===g)[2])}</p>${st}</fieldset>`+
-    onOff("sound","Sound",`<p class="hint">The motor, the countdown and the stand's relays. The speaker button on the stand mutes sound and vibration together.</p>`)+
-    `<fieldset class="seg-f"><legend>Ruslan's voice</legend><div class="seg three" role="radiogroup" aria-label="Ruslan's voice">${VOICE_OPTS.map(([k,n,l])=>
-      `<button type="button" role="radio" aria-checked="${k===vc}" data-voice-set="${k}"${l?` lang="${l}"`:""} class="btn sm${k===vc?" on":""}">${n}</button>`).join("")}</div>
-    <p class="hint">The Range Safety Officer calls the countdown over the tannoy and reads his sign-off on each report. Needs Sound on. The voice is AI-generated.</p></fieldset>`+
-    onOff("haptics","Vibration",BURN_SOUND.canBuzz()?`<p class="hint">A buzz when the motor lights and when something goes wrong.</p>`:`<p class="hint">This phone's browser doesn't let web pages vibrate (iPhones never do).</p>`)+
-    onOff("hints","Hint notes",`<p class="hint">After ${BURN_SIM.CAREER.hintFreeAfter} misses on a job, your partner offers a free hint on the report. The Job sheet's Hint button works either way.</p>`)+
-    onOff("coach","Coach cards",`<p class="hint">Short tips on your first job, each shown once. <button type="button" class="btn sm" id="coachAgain">Show them again</button></p>`));
-  $("sheetBody").addEventListener("click",e=>{
-    if(e.target.closest("#coachAgain")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");return;}
-    const th=e.target.closest("[data-theme-set]");
-    if(th){SETTINGS.theme=th.dataset.themeSet;saveSettings();applyTheme();
-      $("sheetBody").querySelectorAll("[data-theme-set]").forEach(x=>{const on=x===th;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});return;}
-    const vb=e.target.closest("[data-voice-set]");
-    if(vb){const v=vb.dataset.voiceSet;SETTINGS.voice=v;saveSettings();BURN_SOUND.voice.lang(v);
-      if(v!=="off"&&SETTINGS.sound){BURN_SOUND.unlock();voicePrep();BURN_SOUND.voice.say("armed",{pa:true});}   // a sample
-      $("sheetBody").querySelectorAll("[data-voice-set]").forEach(x=>{const on=x===vb;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});return;}
-    const t=e.target.closest("[data-set]");
-    if(t){const k=t.dataset.set,v=t.dataset.v==="true";SETTINGS[k]=v;saveSettings();BURN_SOUND.setOn(SETTINGS.sound,SETTINGS.haptics);
-      if(k==="sound"&&v)BURN_SOUND.unlock();if(k==="haptics"&&v)BURN_SOUND.buzz("ignite");
-      $("sheetBody").querySelectorAll(`[data-set="${k}"]`).forEach(x=>{const on=x===t;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});
-      muteUI();return;}
-    const b=e.target.closest("[data-gfx]");if(!b)return;
-    const k=b.dataset.gfx;SETTINGS.gfx=k;if(k!=="auto")delete SETTINGS.gfxAuto;saveSettings();
-    $("sheetBody").querySelectorAll("[data-gfx]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});
-    $("gfxNote").textContent=GFX_OPTS.find(o=>o[0]===k)[2];
-    if(GFX.state==="ready"){const S=BURN_VIS.s3.S;S.auto=k==="auto";S.stepped=0;if(k!=="2d")BURN_VIS.s3.tier(gfxTier());}
-    else if(k!=="2d")gfxLoad();});}
+/* the settings sheet is in app/menu.js (1.7.4.0) */
 /* ===================== app/save.js: the save, the autosave and the three slots (plan section 11.3) =====================
    S is everything Burn Rate keeps for a player:
      S = {v, career (sim/career.js's object, plus career.designs: the bench's design per job) | null,
@@ -4495,6 +4480,91 @@ if(typeof document!=="undefined"){   // (check-savecode.js loads this file in no
   addEventListener("pagehide",()=>{if(clDirty)clSend(true);});
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&clDirty)clSend(true);});
   addEventListener("online",()=>{if(clDirty)clSend(false);});}
+/* ===================== app/menu.js: Settings in the shared Longlight menu layout (1.7.4.0) =====================
+   Kelbo, 8 December 2026: one settings layout in every Longlight game, each keeping its own look. Burn Rate keeps its
+   concrete, stencils and cobalt; only the order is shared:
+   - a Saves card on top: On this phone, Backup code and Cloud backup, each with its state, and a badge that says how many
+     places the game is kept ("Safe in N places", or "Only on this phone"). A row opens the Saves and backups sheet
+     (savesSheet, app/career.js) at that part, with a "‹ Settings" button in the sheet's header to come back.
+   - then folds in the shared order: Sound, Display, Game, Help and about (Controls is left out: Burn Rate has none).
+     One open at a time; a closed fold says in one line what is set.
+   - the foot: the studio's tip page and the version and credit line.
+   Every control that was on the old Settings sheet is still here, only grouped. Nothing new is stored: the settings are
+   the same brn-settings fields as before. */
+const MN_VOICE={en:"English",ru:"Русский",off:"off"};
+const mnOn=v=>v?"on":"off";
+/* how many places the game is kept: this phone, the cloud copy when it is working, a backup code made in the last 30 days */
+function mnPlaces(){let n=1;const c=clState();if(c.on&&c.code&&!clErr)n++;
+  if(S&&S.lastBackup>0&&Date.now()-S.lastBackup<30*864e5)n++;return n;}
+function mnAgo(t){if(!(t>0))return"Not made yet";const d=Math.floor((Date.now()-t)/864e5);
+  return d<1?"Made today":d<2?"Made yesterday":`Made ${d} days ago`;}
+function mnSaves(){let used=0;for(let i=1;i<=SLOTS;i++)if(slotInfo(i))used++;
+  const c=clState(),n=mnPlaces(),cloudOk=c.on&&!clErr;
+  const row=(k,name,st,cls)=>`<button type="button" class="mrow" data-msv="${k}"><span><b>${name}</b><small${cls?` class="${cls}"`:""}>${esc(st)}</small></span></button>`;
+  return`<section class="msaves card" aria-label="Saves"><div class="mhd"><h3>Saves</h3><span class="mbadge ${n>1?"ok":"warn"}">${n>1?`Safe in ${n} places`:"Only on this phone"}</span></div>`+
+    row("phone","On this phone",`Saves as you play · ${used} of ${SLOTS} slots`)+
+    row("code","Backup code",mnAgo(S&&S.lastBackup),S&&S.lastBackup>0?"":"warn")+
+    row("cloud","Cloud backup",c.on?clStatus():"Off · keeps a free copy online",cloudOk?"":"warn")+`</section>`;}
+/* the one-line summaries under each closed fold */
+function mnSum(k){const g=GFX_OPTS.find(o=>o[0]===(SETTINGS.gfx||"auto")),th=THEME_OPTS.find(o=>o[0]===(SETTINGS.theme||"light"));
+  return k==="sound"?`${SETTINGS.sound?"On":"Off"} · voice ${MN_VOICE[SETTINGS.voice||"en"]||"English"} · vibration ${mnOn(SETTINGS.haptics)}`
+    :k==="display"?`${th?th[1]:"Day"} · ${g?g[1]:"Auto"}`
+    :k==="game"?`hints ${mnOn(SETTINGS.hints)} · coach cards ${mnOn(SETTINGS.coach)}`
+    :"coach cards again, the studio, version";}
+const mnFold=(k,name,body)=>`<details class="mfold" data-fold="${k}"><summary><b>${name}</b><small data-msum="${k}">${esc(mnSum(k))}</small></summary><div class="mfbody">${body}</div></details>`;
+function mnSums(){document.querySelectorAll("#sheetBody [data-msum]").forEach(el=>{el.textContent=mnSum(el.dataset.msum);});}
+
+/* the settings sheet (title screen) */
+function settingsSheet(){
+  const g=SETTINGS.gfx||"auto",st=GFX.state==="failed"?`<p class="hint">This phone couldn't start the 3D stand, so the 2D one is used.</p>`:"";
+  const onOff=(key,label,note)=>`<fieldset class="seg-f"><legend>${label}</legend><div class="seg two" role="radiogroup" aria-label="${label}">${[[true,"On"],[false,"Off"]].map(([v,n])=>
+      `<button type="button" role="radio" aria-checked="${SETTINGS[key]===v}" data-set="${key}" data-v="${v}" class="btn sm${SETTINGS[key]===v?" on":""}">${n}</button>`).join("")}</div>${note}</fieldset>`;
+  const th=SETTINGS.theme||"light";const vc=SETTINGS.voice||"en";
+  openSheet("Settings",mnSaves()+
+    mnFold("sound","Sound",onOff("sound","Sound",`<p class="hint">The motor, the countdown and the stand's relays. The speaker button on the stand mutes sound and vibration together.</p>`)+
+      `<fieldset class="seg-f"><legend>Ruslan's voice</legend><div class="seg three" role="radiogroup" aria-label="Ruslan's voice">${VOICE_OPTS.map(([k,n,l])=>
+        `<button type="button" role="radio" aria-checked="${k===vc}" data-voice-set="${k}"${l?` lang="${l}"`:""} class="btn sm${k===vc?" on":""}">${n}</button>`).join("")}</div>
+      <p class="hint">The Range Safety Officer calls the countdown over the tannoy and reads his sign-off on each report. Needs Sound on. The voice is AI-generated.</p></fieldset>`+
+      onOff("haptics","Vibration",BURN_SOUND.canBuzz()?`<p class="hint">A buzz when the motor lights and when something goes wrong.</p>`:`<p class="hint">This phone's browser doesn't let web pages vibrate (iPhones never do).</p>`))+
+    mnFold("display","Display",`<fieldset class="seg-f"><legend>Theme</legend><div class="seg three" role="radiogroup" aria-label="Theme">${THEME_OPTS.map(([k,n])=>
+        `<button type="button" role="radio" aria-checked="${k===th}" data-theme-set="${k}" class="btn sm${k===th?" on":""}">${n}</button>`).join("")}</div>
+      <p class="hint">Night shift is the blockhouse after dark. Match phone follows your phone's dark mode.</p></fieldset>`+
+      `<fieldset class="seg-f"><legend>Graphics</legend><div class="seg" role="radiogroup" aria-label="Graphics">${GFX_OPTS.map(([k,n])=>
+        `<button type="button" role="radio" aria-checked="${k===g}" data-gfx="${k}" class="btn sm${k===g?" on":""}">${n}</button>`).join("")}</div>
+      <p class="hint" id="gfxNote">${esc(GFX_OPTS.find(o=>o[0]===g)[2])}</p>${st}</fieldset>`)+
+    mnFold("game","Game",onOff("hints","Hint notes",`<p class="hint">After ${BURN_SIM.CAREER.hintFreeAfter} misses on a job, your partner offers a free hint on the report. The Job sheet's Hint button works either way.</p>`)+
+      onOff("coach","Coach cards",`<p class="hint">Short tips on your first job, each shown once.</p>`))+
+    mnFold("help","Help and about",`<div class="row wrap"><button type="button" class="btn" id="coachAgain">Show the coach cards again</button></div>
+      <p class="hint">Tap any underlined word on the bench or a report to read what it means.</p>
+      <p class="hint">Burn Rate is made by Longlight Interactive. <a href="https://longlight.games/" target="_blank" rel="noopener">The studio's site</a> lists its other games.</p>`)+
+    `<footer class="mfoot"><a href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a><p>Burn Rate ${esc(VERSION)} · © 2026 Kelbo / Longlight Interactive</p></footer>`);
+  const body=$("sheetBody");
+  /* one fold open at a time (toggle doesn't bubble, so listen on the way down) */
+  body.addEventListener("toggle",e=>{const d=e.target;if(!d.matches||!d.matches("details.mfold")||!d.open)return;
+    body.querySelectorAll("details.mfold[open]").forEach(x=>{if(x!==d)x.open=false;});},true);
+  body.addEventListener("click",e=>{
+    const sv=e.target.closest("[data-msv]");if(sv){savesSheet(sv.dataset.msv);return;}
+    if(e.target.closest("#coachAgain")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");return;}
+    const th=e.target.closest("[data-theme-set]");
+    if(th){SETTINGS.theme=th.dataset.themeSet;saveSettings();applyTheme();
+      body.querySelectorAll("[data-theme-set]").forEach(x=>{const on=x===th;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});mnSums();return;}
+    const vb=e.target.closest("[data-voice-set]");
+    if(vb){const v=vb.dataset.voiceSet;SETTINGS.voice=v;saveSettings();BURN_SOUND.voice.lang(v);
+      if(v!=="off"&&SETTINGS.sound){BURN_SOUND.unlock();voicePrep();BURN_SOUND.voice.say("armed",{pa:true});}   // a sample
+      body.querySelectorAll("[data-voice-set]").forEach(x=>{const on=x===vb;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});mnSums();return;}
+    const t=e.target.closest("[data-set]");
+    if(t){const k=t.dataset.set,v=t.dataset.v==="true";SETTINGS[k]=v;saveSettings();BURN_SOUND.setOn(SETTINGS.sound,SETTINGS.haptics);
+      if(k==="sound"&&v)BURN_SOUND.unlock();if(k==="haptics"&&v)BURN_SOUND.buzz("ignite");
+      body.querySelectorAll(`[data-set="${k}"]`).forEach(x=>{const on=x===t;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});
+      muteUI();mnSums();return;}
+    const b=e.target.closest("[data-gfx]");if(!b)return;
+    const k=b.dataset.gfx;SETTINGS.gfx=k;if(k!=="auto")delete SETTINGS.gfxAuto;saveSettings();
+    body.querySelectorAll("[data-gfx]").forEach(x=>{const on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-checked",on);});
+    $("gfxNote").textContent=GFX_OPTS.find(o=>o[0]===k)[2];mnSums();
+    if(GFX.state==="ready"){const S=BURN_VIS.s3.S;S.auto=k==="auto";S.stepped=0;if(k!=="2d")BURN_VIS.s3.tier(gfxTier());}
+    else if(k!=="2d")gfxLoad();});}
+/* the Saves sheet's "‹ Settings" button (shown by savesSheet) */
+$("sheetPrev").addEventListener("click",settingsSheet);
 /* ===================== app/designer.js: the design bench (stage 2; plan sections 4, 6.8 and 9.2) =====================
    The player edits a motor and the predictor redraws as they drag. Top (sticky): the live view (predicted curves or the
    cross-section, swipe or tap to switch) with a burn scrubber, the key numbers and the warning flags. Below: the tabs
@@ -5270,22 +5340,24 @@ function openLogbook(){
     :`<p class="hint">No firings yet. Every motor you fire is written up here, and you can read its report again.</p>`;
   showScreen("logbook");}
 
-/* ---- saves: three slots, backups ---- */
-function savesSheet(){
+/* ---- saves: three slots, backups. part ("code" or "cloud", from the Saves card in Settings, app/menu.js) scrolls to that part;
+   the header's "‹ Settings" button goes back to Settings ---- */
+function savesSheet(part){
   const when=t=>t?new Date(t).toLocaleString("en-GB",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const rows=[];for(let i=1;i<=SLOTS;i++){const s=slotInfo(i);
     rows.push(`<li class="slot"><div><b>Slot ${i}</b><small>${s?esc(s.text)+(s.savedAt?" · "+when(s.savedAt):""):"empty"}</small></div>
       <div class="row"><button type="button" class="btn sm" data-slot-save="${i}">Save here</button>${s?`<button type="button" class="btn sm" data-slot-load="${i}">Load</button><button type="button" class="btn sm" data-slot-clear="${i}">Clear</button>`:""}</div></li>`);}
   openSheet("Saves and backups",`<h3>On this phone</h3><p class="hint">The game saves itself as you play. A slot keeps an extra copy.</p><ul class="slots">${rows.join("")}</ul>
     <p class="hint" data-bk-store hidden></p>
-    <h3>Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
+    <h3 id="svCode">Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
     <div class="row wrap"><button type="button" class="btn pri" data-bu="backup">Back up</button><button type="button" class="btn pri" data-bu="restore">Restore</button></div>
     <div class="row wrap"><button type="button" class="btn" data-bu="file">Save backup file</button><button type="button" class="btn" data-bu="load">Load backup file</button></div>
-    <h3>Cloud backup</h3><div class="clblock">${clHtml()}</div>
+    <h3 id="svCloud">Cloud backup</h3><div class="clblock">${clHtml()}</div>
 ${ppSupported()?`
     <h3>Longlight Passport</h3><div class="row wrap"><button type="button" class="btn" id="ppAdd" style="border-color:#D97757">Add to Longlight Passport</button></div>
     <p class="hint">Puts your best numbers (contracts delivered, A grades, tier) on the Longlight Passport with the studio's other games. Opens longlight.games in a new tab.</p>`:""}`);
-  buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);}   // app/passport.js
+  buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);$("sheetPrev").hidden=false;
+  const to=part==="code"?$("svCode"):part==="cloud"?$("svCloud"):null;if(to)$("sheetBody").scrollTop=Math.max(0,to.offsetTop-8);}   // app/passport.js
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");if(!b)return;const d=b.dataset;
   if(d.slotSave){const i=+d.slotSave;if(slotInfo(i)&&!confirm(`Overwrite slot ${i}?`))return;
     if(saveSlot(i)){toast(`Saved to slot ${i}`);savesSheet();}else toast("This browser wouldn't save (storage full or blocked).");}

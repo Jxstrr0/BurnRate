@@ -163,7 +163,7 @@ function buRestore(text,err){
   if(!buWrite(r.data)){say("store");return;}
   if(!hydrate(r.data.save)){say("bad");return;}
   loadLib();
-  closeSheet();applyLoaded("Backup restored");buPersist();}
+  closeSheet();applyLoaded("Backup restored");buPersist();return true;}   // true: restored (the cloud restore, app/cloud.js, needs to know)
 
 /* ===================== SAVE SAFETY: backup files, keep-my-storage, the backup reminder (after PEW 1.76.66) =====================
    Burn Rate has its own address (burnrate.longlight.games), so its own browser storage. When a phone runs short of space
@@ -221,7 +221,8 @@ async function buFileRead(inp){const f=inp.files&&inp.files[0];inp.value="";if(!
   buRestore(text||"\u0000",$("codeErr"));}
 /* the reminder: real progress and no backup in BU_REMIND_DAYS days. Once per session, never over a firing or a sheet;
    it tries again later if busy. */
-function buRemindDue(){return buProgress()&&(!buNum(S.lastBackup)||!S.lastBackup||Date.now()-S.lastBackup>=BU_REMIND_DAYS*864e5);}
+function buRemindDue(){if(typeof clFresh==="function"&&clFresh(BU_REMIND_DAYS))return false;   // cloud backup on and recent (app/cloud.js)
+  return buProgress()&&(!buNum(S.lastBackup)||!S.lastBackup||Date.now()-S.lastBackup>=BU_REMIND_DAYS*864e5);}
 function buBusy(){return buFiring()||sheetOn()||!!document.querySelector("#pwaBar.on");}
 function buRemind(tries){if(buReminded||!buRemindDue())return;
   if(buBusy()){if((tries|0)<20)setTimeout(()=>buRemind((tries|0)+1),30000);return;}

@@ -333,6 +333,17 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 
 /* ---- stage 4: the title's buttons, the career board, the logbook, saves ---- */
 #title .actions .btn small{display:block;font:400 .78rem/1.3 var(--mono);opacity:.85;margin-top:2px}
+/* the start screen's rows (the layout every Longlight game shares): this game's extras, then Saves, Settings, Help */
+#title .actions>.btn.big{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;text-align:left;font-size:1.25rem}
+#title .tx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#title .tx .btn{min-height:56px;padding:6px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;line-height:1.15}
+#title .tx .btn small{font-size:.7rem}
+#title .tshared{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#title .tshared .btn{position:relative;min-height:50px;padding:0 6px;gap:6px;background:var(--ground2);border-color:transparent}
+#title .tshared svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#title .tshared .sdot{position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--good)}
+#title .tshared .sdot.warn{background:var(--hazard);box-shadow:0 0 0 1.5px var(--hazardD)}
+.help-steps{margin:0 0 12px;padding-left:1.3em;display:grid;gap:8px}
 .bd-status{display:grid;gap:10px}
 .bd-who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bd-who b{font-size:1.15rem}
 .bd-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}

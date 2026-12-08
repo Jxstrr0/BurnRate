@@ -21,5 +21,5 @@ function openSandboxJob(id){
   GAME.mode="sandbox";GAME.contract=c;closeSheet();benchOpen(c,S.sandbox.designs[id],c.slot?slotT(c.slot):20,c.slot||"ref");}
 function sandboxTitleBtn(){
   const open=sandboxOpen();
-  return`<button type="button" class="btn big" id="tSbx"${open?"":` aria-disabled="true"`}><span>Sandbox</span><small>${open?`Practise any job up to tier ${S.career.tier}, no money`:"Opens when your career reaches tier 2"}</small></button>`;}
+  return`<button type="button" class="btn" id="tSbx"${open?"":` aria-disabled="true"`}><span>Sandbox</span><small>${open?`Practise any job up to tier ${S.career.tier}, no money`:"Opens when your career reaches tier 2"}</small></button>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button[data-sbx]");if(b)openSandboxJob(b.dataset.sbx);});

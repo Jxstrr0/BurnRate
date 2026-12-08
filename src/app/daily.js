@@ -63,7 +63,7 @@ function shareDaily(){
 function dailyTitleBtn(){
   const t=todayStr(),no=BURN_SIM.dailyNo(t),st=S.daily&&S.daily.date===t?S.daily:null;
   const sub=st&&st.n?(st.best?`Best ${st.best} · ${st.n} firing${st.n>1?"s":""}`:`No pass yet · ${st.n} firing${st.n>1?"s":""}`):"Today's order, the same for everyone";
-  return`<button type="button" class="btn big" id="tDaily"><span>Daily Spec No. ${no}</span><small>${sub}</small></button>`;}
+  return`<button type="button" class="btn" id="tDaily"><span>Daily Spec No. ${no}</span><small>${sub}</small></button>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");if(!b)return;
   if(b.id==="dlGo"||b.id==="dlClose")closeSheet();
   else if(b.id==="dlShare")shareDaily();});

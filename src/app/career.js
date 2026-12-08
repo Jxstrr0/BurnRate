@@ -6,16 +6,24 @@
    The rules are sim/career.js's; this file only draws them and saves after each change. */
 const NAME_IDEAS=["Saltpan Propulsion","Two Stand Rocketry","Blockhouse Nine","Steppe Motor Works","Long Burn Ltd"];
 
-/* ---- the title ---- */
+/* ---- the title ----
+   The start screen in the layout every Longlight game shares (Kelbo, 8 December 2026; each game keeps its own look):
+   one big button (Continue, or New career on a first visit), this game's own extras in a grid (New career, the Daily
+   Spec, the Sandbox, Free design), then the three every game has in the same order: Saves (a dot says how safe the save
+   is, the same count as the Settings Saves card's badge), Settings and Help. The studio foot sits under them. */
+const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>`,
+  set:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`,
+  help:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.3"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/></svg>`};
 function renderTitle(){
-  const c=S.career;
-  $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>
-      <button type="button" class="btn big" id="tNew">New career</button>`
-    :`<button type="button" class="btn pri big" id="tNew">New career</button>`)+
-    dailyTitleBtn()+(S.career?sandboxTitleBtn():"")+`<button type="button" class="btn big" id="tFree">Free design</button>
-    <button type="button" class="btn" id="tSaves">Saves and backups</button>
-    <button type="button" class="btn" id="tSet">Settings</button>
-    <p class="note">${c?"Your career saves on this phone as you play. Keep a backup somewhere else too.":"Run a two-person rocket startup on a leased state test stand: take work orders, design motors, fire them and get paid."}</p>`;}
+  const c=S.career,n=mnPlaces(),safe=n>1?`safe in ${n} places`:"only on this phone";
+  $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>`
+    :`<button type="button" class="btn pri big" id="tNew"><span>New career</span><small>Two engineers, a van and a leased stand</small></button>`)+
+    `<div class="tx">${c?`<button type="button" class="btn" id="tNew"><span>New career</span><small>Asks before it replaces yours</small></button>`:""}${dailyTitleBtn()}${c?sandboxTitleBtn():""}<button type="button" class="btn" id="tFree"><span>Free design</span><small>Any motor, no client</small></button></div>
+    <nav class="tshared" aria-label="Saves, settings and help">
+      <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>
+      <button type="button" class="btn" id="tSet">${T_ICON.set}Settings</button>
+      <button type="button" class="btn" id="tHelp">${T_ICON.help}Help</button>
+    </nav>${c?"":`<p class="note">Run a two-person rocket startup on a leased state test stand: take work orders, design motors, fire them and get paid.</p>`}`;}
 function initTitle(){
   $("tActions").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="tCont"){GAME.mode="career";openBoard();}
@@ -24,7 +32,8 @@ function initTitle(){
     else if(b.id==="tDaily")openDaily();
     else if(b.id==="tSbx")sandboxSheet();
     else if(b.id==="tSaves")savesSheet();
-    else if(b.id==="tSet")settingsSheet();});}
+    else if(b.id==="tSet")settingsSheet();
+    else if(b.id==="tHelp")helpSheet();});}
 function newCareerSheet(){
   const has=!!S.career,idea=NAME_IDEAS[Math.floor(Math.random()*NAME_IDEAS.length)];
   openSheet("New career",`<p>Two engineers, a van, a laptop and a lease on Stand 3 at Aqsor Range, the old state programme's Site 41 on the salt flat of the Altyn Steppe Republic.</p>

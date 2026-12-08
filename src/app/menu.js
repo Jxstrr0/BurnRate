@@ -83,3 +83,18 @@ function settingsSheet(){
     else if(k!=="2d")gfxLoad();});}
 /* the Saves sheet's "‹ Settings" button (shown by savesSheet) */
 $("sheetPrev").addEventListener("click",settingsSheet);
+
+/* Help, from the start screen's shared row (Saves, Settings, Help; Kelbo, 8 December 2026): how a job goes, the words
+   the game uses (each opens its glossary entry) and the coach cards again. */
+const HELP_WORDS=["shape","grade","exponent","curveShape","deadline","rangeFee","reputation","loadCell"];
+function helpSheet(){
+  openSheet("Help",`<ol class="help-steps">
+      <li><b>Take a job.</b> A client sends a spec: the impulse, the thrust and how long it burns.</li>
+      <li><b>Design the motor.</b> Pick the grain, nozzle, case and igniter. The blue predicted curve shows what you expect.</li>
+      <li><b>Fire it on the stand.</b> The red measured curve is what the real motor did. It never quite matches.</li>
+      <li><b>Read the report.</b> It says why it missed. Change the design and fire again, or deliver.</li></ol>
+    <p class="hint">Tap any underlined word on the bench or a report to read what it means. A few to start with:</p>
+    <div class="row wrap">${HELP_WORDS.map(k=>`<button type="button" class="btn sm" data-hg="${k}">${esc(GLOSS[k].t)}</button>`).join("")}</div>
+    <div class="row wrap"><button type="button" class="btn" id="helpCoach">Show the coach cards again</button></div>`);}
+document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-hg]");if(b){glossSheet(b.dataset.hg);return;}
+  if(e.target.closest("#sheet #helpCoach")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");}});

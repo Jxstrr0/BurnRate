@@ -373,6 +373,17 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 
 /* ---- stage 4: the title's buttons, the career board, the logbook, saves ---- */
 #title .actions .btn small{display:block;font:400 .78rem/1.3 var(--mono);opacity:.85;margin-top:2px}
+/* the start screen's rows (the layout every Longlight game shares): this game's extras, then Saves, Settings, Help */
+#title .actions>.btn.big{min-height:66px;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;text-align:left;font-size:1.25rem}
+#title .tx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#title .tx .btn{min-height:56px;padding:6px 10px;text-align:left;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;line-height:1.15}
+#title .tx .btn small{font-size:.7rem}
+#title .tshared{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#title .tshared .btn{position:relative;min-height:50px;padding:0 6px;gap:6px;background:var(--ground2);border-color:transparent}
+#title .tshared svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#title .tshared .sdot{position:absolute;top:6px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--good)}
+#title .tshared .sdot.warn{background:var(--hazard);box-shadow:0 0 0 1.5px var(--hazardD)}
+.help-steps{margin:0 0 12px;padding-left:1.3em;display:grid;gap:8px}
 .bd-status{display:grid;gap:10px}
 .bd-who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bd-who b{font-size:1.15rem}
 .bd-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
@@ -3795,7 +3806,7 @@ return{unlock,setOn,stop,beep,voice:{lang:voiceLang,preload:voicePreload,ready:v
    Storage (plan section 11.3): every key starts "brn-": brn-settings (this phone only), brn-save (the game,
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.7.4.0";
+const VERSION="1.7.5.0";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4565,6 +4576,21 @@ function settingsSheet(){
     else if(k!=="2d")gfxLoad();});}
 /* the Saves sheet's "‹ Settings" button (shown by savesSheet) */
 $("sheetPrev").addEventListener("click",settingsSheet);
+
+/* Help, from the start screen's shared row (Saves, Settings, Help; Kelbo, 8 December 2026): how a job goes, the words
+   the game uses (each opens its glossary entry) and the coach cards again. */
+const HELP_WORDS=["shape","grade","exponent","curveShape","deadline","rangeFee","reputation","loadCell"];
+function helpSheet(){
+  openSheet("Help",`<ol class="help-steps">
+      <li><b>Take a job.</b> A client sends a spec: the impulse, the thrust and how long it burns.</li>
+      <li><b>Design the motor.</b> Pick the grain, nozzle, case and igniter. The blue predicted curve shows what you expect.</li>
+      <li><b>Fire it on the stand.</b> The red measured curve is what the real motor did. It never quite matches.</li>
+      <li><b>Read the report.</b> It says why it missed. Change the design and fire again, or deliver.</li></ol>
+    <p class="hint">Tap any underlined word on the bench or a report to read what it means. A few to start with:</p>
+    <div class="row wrap">${HELP_WORDS.map(k=>`<button type="button" class="btn sm" data-hg="${k}">${esc(GLOSS[k].t)}</button>`).join("")}</div>
+    <div class="row wrap"><button type="button" class="btn" id="helpCoach">Show the coach cards again</button></div>`);}
+document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-hg]");if(b){glossSheet(b.dataset.hg);return;}
+  if(e.target.closest("#sheet #helpCoach")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");}});
 /* ===================== app/designer.js: the design bench (stage 2; plan sections 4, 6.8 and 9.2) =====================
    The player edits a motor and the predictor redraws as they drag. Top (sticky): the live view (predicted curves or the
    cross-section, swipe or tap to switch) with a burn scrubber, the key numbers and the warning flags. Below: the tabs
@@ -5210,16 +5236,24 @@ function replayFiring(e){
    The rules are sim/career.js's; this file only draws them and saves after each change. */
 const NAME_IDEAS=["Saltpan Propulsion","Two Stand Rocketry","Blockhouse Nine","Steppe Motor Works","Long Burn Ltd"];
 
-/* ---- the title ---- */
+/* ---- the title ----
+   The start screen in the layout every Longlight game shares (Kelbo, 8 December 2026; each game keeps its own look):
+   one big button (Continue, or New career on a first visit), this game's own extras in a grid (New career, the Daily
+   Spec, the Sandbox, Free design), then the three every game has in the same order: Saves (a dot says how safe the save
+   is, the same count as the Settings Saves card's badge), Settings and Help. The studio foot sits under them. */
+const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>`,
+  set:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>`,
+  help:`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.7.3-1 .8-1 1.5v.3"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/></svg>`};
 function renderTitle(){
-  const c=S.career;
-  $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>
-      <button type="button" class="btn big" id="tNew">New career</button>`
-    :`<button type="button" class="btn pri big" id="tNew">New career</button>`)+
-    dailyTitleBtn()+(S.career?sandboxTitleBtn():"")+`<button type="button" class="btn big" id="tFree">Free design</button>
-    <button type="button" class="btn" id="tSaves">Saves and backups</button>
-    <button type="button" class="btn" id="tSet">Settings</button>
-    <p class="note">${c?"Your career saves on this phone as you play. Keep a backup somewhere else too.":"Run a two-person rocket startup on a leased state test stand: take work orders, design motors, fire them and get paid."}</p>`;}
+  const c=S.career,n=mnPlaces(),safe=n>1?`safe in ${n} places`:"only on this phone";
+  $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>`
+    :`<button type="button" class="btn pri big" id="tNew"><span>New career</span><small>Two engineers, a van and a leased stand</small></button>`)+
+    `<div class="tx">${c?`<button type="button" class="btn" id="tNew"><span>New career</span><small>Asks before it replaces yours</small></button>`:""}${dailyTitleBtn()}${c?sandboxTitleBtn():""}<button type="button" class="btn" id="tFree"><span>Free design</span><small>Any motor, no client</small></button></div>
+    <nav class="tshared" aria-label="Saves, settings and help">
+      <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>
+      <button type="button" class="btn" id="tSet">${T_ICON.set}Settings</button>
+      <button type="button" class="btn" id="tHelp">${T_ICON.help}Help</button>
+    </nav>${c?"":`<p class="note">Run a two-person rocket startup on a leased state test stand: take work orders, design motors, fire them and get paid.</p>`}`;}
 function initTitle(){
   $("tActions").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="tCont"){GAME.mode="career";openBoard();}
@@ -5228,7 +5262,8 @@ function initTitle(){
     else if(b.id==="tDaily")openDaily();
     else if(b.id==="tSbx")sandboxSheet();
     else if(b.id==="tSaves")savesSheet();
-    else if(b.id==="tSet")settingsSheet();});}
+    else if(b.id==="tSet")settingsSheet();
+    else if(b.id==="tHelp")helpSheet();});}
 function newCareerSheet(){
   const has=!!S.career,idea=NAME_IDEAS[Math.floor(Math.random()*NAME_IDEAS.length)];
   openSheet("New career",`<p>Two engineers, a van, a laptop and a lease on Stand 3 at Aqsor Range, the old state programme's Site 41 on the salt flat of the Altyn Steppe Republic.</p>
@@ -5429,7 +5464,7 @@ function shareDaily(){
 function dailyTitleBtn(){
   const t=todayStr(),no=BURN_SIM.dailyNo(t),st=S.daily&&S.daily.date===t?S.daily:null;
   const sub=st&&st.n?(st.best?`Best ${st.best} · ${st.n} firing${st.n>1?"s":""}`:`No pass yet · ${st.n} firing${st.n>1?"s":""}`):"Today's order, the same for everyone";
-  return`<button type="button" class="btn big" id="tDaily"><span>Daily Spec No. ${no}</span><small>${sub}</small></button>`;}
+  return`<button type="button" class="btn" id="tDaily"><span>Daily Spec No. ${no}</span><small>${sub}</small></button>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");if(!b)return;
   if(b.id==="dlGo"||b.id==="dlClose")closeSheet();
   else if(b.id==="dlShare")shareDaily();});
@@ -5456,7 +5491,7 @@ function openSandboxJob(id){
   GAME.mode="sandbox";GAME.contract=c;closeSheet();benchOpen(c,S.sandbox.designs[id],c.slot?slotT(c.slot):20,c.slot||"ref");}
 function sandboxTitleBtn(){
   const open=sandboxOpen();
-  return`<button type="button" class="btn big" id="tSbx"${open?"":` aria-disabled="true"`}><span>Sandbox</span><small>${open?`Practise any job up to tier ${S.career.tier}, no money`:"Opens when your career reaches tier 2"}</small></button>`;}
+  return`<button type="button" class="btn" id="tSbx"${open?"":` aria-disabled="true"`}><span>Sandbox</span><small>${open?`Practise any job up to tier ${S.career.tier}, no money`:"Opens when your career reaches tier 2"}</small></button>`;}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button[data-sbx]");if(b)openSandboxJob(b.dataset.sbx);});
 /* ===================== app/library.js: your motors (1.7, Kelbo 16 November 2026) =====================
    The Data sheet's "Your motors": save the motor on the bench under a name, load one back, delete one. Up to LIB_MAX,

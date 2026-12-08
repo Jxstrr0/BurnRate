@@ -24,6 +24,20 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: the Longlight Passport stamp | 1.7.1.0 | Done |
 | After 1.0: security fixes (motor names, logbook lots, stands) | 1.7.1.1 | Done |
 | After 1.0: a Support Longlight link on the report | 1.7.2.0 | Done |
+| After 1.0: a tidier Saves sheet and cloud backup | 1.7.3.0 | Done |
+
+## 1.7.3.0 — A tidier Saves sheet and cloud backup
+
+Kelbo asked for easier save screens in every game, with free cloud saves (8 December 2026). The Saves and backups sheet
+now reads top to bottom as On this phone (the slots, the storage line), Backup code (Back up and Restore as the main
+buttons, the backup file under them) and Cloud backup, each with one short line. Same words as the other games.
+
+Cloud backup (`src/app/cloud.js`, adapted from Scrapline's) is off until the player switches it on. Then the BRN1:
+backup code goes to Longlight's shared cloud saves Worker (`https://saves.longlight.games/v1/burnrate/<cloud code>`;
+source and tests in Kelbo.Website `.github/worker/saves.js`) once the game goes quiet, never during a firing, and only
+when it changed. Restore from cloud runs the copy through the Restore sheet, so every save check runs. The cloud code
+lives in `brn-cloud` on this phone only: never in a backup code, never sent in a body. Three new save-code checks.
+No sim change, no save change.
 
 ## 8 December 2026 — hidden on longlight.games (no version change)
 

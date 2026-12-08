@@ -140,13 +140,15 @@ function openLogbook(){
 function savesSheet(){
   const when=t=>t?new Date(t).toLocaleString("en-GB",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const rows=[];for(let i=1;i<=SLOTS;i++){const s=slotInfo(i);
-    rows.push(`<li class="slot"><div><b>Slot ${i}</b><small>${s?esc(s.text)+(s.savedAt?" · "+when(s.savedAt):""):"Empty"}</small></div>
+    rows.push(`<li class="slot"><div><b>Slot ${i}</b><small>${s?esc(s.text)+(s.savedAt?" · "+when(s.savedAt):""):"empty"}</small></div>
       <div class="row"><button type="button" class="btn sm" data-slot-save="${i}">Save here</button>${s?`<button type="button" class="btn sm" data-slot-load="${i}">Load</button><button type="button" class="btn sm" data-slot-clear="${i}">Clear</button>`:""}</div></li>`);}
-  openSheet("Saves and backups",`<p class="hint">The game saves itself on this phone as you play. Slots keep extra copies; a backup keeps everything somewhere else.</p>
-    <h3>Save slots</h3><ul class="slots">${rows.join("")}</ul>
-    <h3>Backups</h3><div class="row wrap"><button type="button" class="btn" data-bu="file">Save a backup file</button><button type="button" class="btn" data-bu="load">Load a backup file</button>
-    <button type="button" class="btn" data-bu="backup">Copy a backup code</button><button type="button" class="btn" data-bu="restore">Paste a backup code</button></div>
-    <p class="hint" data-bk-store hidden></p>${ppSupported()?`
+  openSheet("Saves and backups",`<h3>On this phone</h3><p class="hint">The game saves itself as you play. A slot keeps an extra copy.</p><ul class="slots">${rows.join("")}</ul>
+    <p class="hint" data-bk-store hidden></p>
+    <h3>Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
+    <div class="row wrap"><button type="button" class="btn pri" data-bu="backup">Back up</button><button type="button" class="btn pri" data-bu="restore">Restore</button></div>
+    <div class="row wrap"><button type="button" class="btn" data-bu="file">Save backup file</button><button type="button" class="btn" data-bu="load">Load backup file</button></div>
+    <h3>Cloud backup</h3><div class="clblock">${clHtml()}</div>
+${ppSupported()?`
     <h3>Longlight Passport</h3><div class="row wrap"><button type="button" class="btn" id="ppAdd" style="border-color:#D97757">Add to Longlight Passport</button></div>
     <p class="hint">Puts your best numbers (contracts delivered, A grades, tier) on the Longlight Passport with the studio's other games. Opens longlight.games in a new tab.</p>`:""}`);
   buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);}   // app/passport.js

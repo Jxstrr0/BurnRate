@@ -14,7 +14,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 const ROOT = __dirname, FILES = ["save.js", "savecode.js"].map(f => path.join(ROOT, "src", "app", f));
-const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings", "brn-passport"];   // brn-passport: the Longlight Passport stamp (app/passport.js), rebuilt from the save on every save, never backed up
+const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings", "brn-passport", "brn-cloud"];   // brn-passport: the Longlight Passport stamp (app/passport.js), rebuilt from the save on every save, never backed up; brn-cloud: this phone's cloud backup code and switch (app/cloud.js), never backed up or sent
 
 /* ---- the real sim, to make realistic careers ---- */
 function loadSim() {
@@ -359,6 +359,44 @@ check("personal bests: the best grade and the fewest firings are kept, and an ab
   a.unrecordBest("j", r.prev); assert.deepStrictEqual([a.__lib().bests.j.l, a.__lib().bests.j.n], ["B", 2]);
   r = a.recordBest("k", "A", 1); a.unrecordBest("k", r.prev); assert(!("k" in a.__lib().bests));
   assert.deepStrictEqual(Object.keys(JSON.parse(a.localStorage.getItem("brn-library")).bests), ["j"]);
+});
+
+/* ---- cloud backup (src/app/cloud.js): the code, this phone's key, and what a backup holds ---- */
+function loadCloud(store) {
+  const ctx = { localStorage: store || fakeStorage(), crypto: require("crypto").webcrypto, S: null, navigator: {}, setTimeout, clearTimeout, toast() {} };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml};", ctx, { filename: "cloud.js" });
+  return ctx.api;
+}
+check("cloud codes are 16 letters and numbers nobody can misread; typed ones are tidied, bad ones refused", () => {
+  const c = loadCloud();
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) { const k = c.clNew(); assert(/^[2-9A-HJKMNP-Z]{16}$/.test(k), k); seen.add(k); }
+  assert.strictEqual(seen.size, 200);
+  assert.strictEqual(c.clClean(" k7qf-2mxp-9wcd-ht4r "), "K7QF2MXP9WCDHT4R");
+  assert.strictEqual(c.clShow("K7QF2MXP9WCDHT4R"), "K7QF-2MXP-9WCD-HT4R");
+  for (const bad of ["", "K7QF2MXP9WCDHT4", "K7QF2MXP9WCDHT4R2", "K7QF2MXP9WCDHT4O", "K7QF2MXP9WCDHT41", null, {}]) assert.strictEqual(c.clClean(bad), null, String(bad));
+});
+check("this phone's cloud key: anything odd in it reads as off with no code, and nothing from it reaches the page as markup", () => {
+  for (const raw of ["{nope", "[1,2]", "null", '{"code":"<b>x</b>","on":"yes","last":-5,"fp":"zz<>"}', '{"on":true,"last":1e99}']) {
+    const st = fakeStorage(); st.setItem("brn-cloud", raw);
+    const api = loadCloud(st), s = api.clState();
+    assert.strictEqual(s.code, null, raw); assert.strictEqual(s.last, 0, raw); assert(/^[0-9a-f]*$/.test(s.fp), raw);
+    if (raw.includes('"yes"')) assert.strictEqual(s.on, false);
+    assert(!api.clHtml().includes("<b>x"), raw);
+  }
+  const st = fakeStorage(); st.setItem("brn-cloud", '{"code":"K7QF-2MXP-9WCD-HT4R","on":true,"last":5,"fp":"ab12"}');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(loadCloud(st).clState())), { code: "K7QF2MXP9WCDHT4R", on: true, last: 5, fp: "ab12" });
+  const c = loadCloud();
+  assert.strictEqual(c.clFp(JSON.stringify({ a: 1, at: 0 })), c.clFp(JSON.stringify({ a: 1, at: 0 })));
+  assert.notStrictEqual(c.clFp(JSON.stringify({ a: 1 })), c.clFp(JSON.stringify({ a: 2 })));
+});
+check("a backup code never carries this phone's cloud code", () => {
+  const ctx = load(); ctx.live = game(); ctx.S = ctx.live;
+  ctx.localStorage.setItem("brn-cloud", JSON.stringify({ code: "K7QF2MXP9WCDHT4R", on: true, last: 1, fp: "" }));
+  const code = ctx.buCode(), back = ctx.buRead(code);
+  assert(!JSON.stringify(back).includes("K7QF2MXP9WCDHT4R"));
+  assert(!code.includes("K7QF2MXP9WCDHT4R"));
 });
 
 let bad = 0;

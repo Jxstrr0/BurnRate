@@ -355,6 +355,15 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 .slots{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:8px}
 .slot{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
 .slot small{display:block;font-size:.8rem;color:var(--muted)}
+/* Cloud backup (1.7.3.0, app/cloud.js): the status line, the cloud code with Copy, the code box on Restore from cloud */
+.clst{margin:0 0 4px}.clst b{font:600 .8rem/1.3 var(--mono);color:var(--accent)}
+.clblock .segbar{margin:10px 0 0}.clblock .row{margin-top:10px}
+.clblock .segbar small{display:block;font:400 .75rem/1.2 var(--ui);opacity:.8}
+#sheet .row.wrap+.row.wrap{margin-top:8px}
+.clcode{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
+.clcode .lb{flex:1 0 100%;font-size:.8rem;color:var(--muted)}
+.clcode code{flex:1 1 auto;font:500 1rem/1.3 var(--mono);letter-spacing:.04em;color:var(--ink);user-select:all;-webkit-user-select:all}
+.clin{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 1.05rem/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase}
 .row.wrap .btn{flex:1 1 45%}
 .fld{display:grid;gap:4px;margin:10px 0}.fld span{font-weight:600}
 .fld input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}

@@ -25,6 +25,12 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: security fixes (motor names, logbook lots, stands) | 1.7.1.1 | Done |
 | After 1.0: a Support Longlight link on the report | 1.7.2.0 | Done |
 
+## 8 December 2026 — hidden on longlight.games (no version change)
+
+Kelbo took Burn Rate off the studio site's list for now (`"hidden": true` in Kelbo.Website's `projects.json`). The game
+stays live at its own address, and saves are untouched. Search engines are asked to leave it out again: the page head
+has `<meta name="robots" content="noindex">` back (it came off at 1.0). Take it out again when Kelbo lists the game.
+
 ## 1.7.2.0 — A Support Longlight link at the foot of the report
 
 Kelbo asked for a Support Longlight button on every game's end screen (8 December 2026). Burn Rate's end screen is the

@@ -11,6 +11,9 @@
    below for the motor picked (the first failure to start with). A Sandbox firing (GAME.last.sandbox) is graded but has no bill. A Daily Spec firing (GAME.last.daily) shows today's best and offers Share (app/daily.js).
    A launch (f.flight) adds the flight: height against time, predicted (no wind) and real, with apogee, top speed, the
    day's wind and where it landed; the motor's own curves follow as the onboard logger's data. */
+/* A quiet link to the studio's tip page at the foot of a report, under its buttons (Kelbo, 8 December 2026: a Support
+   Longlight button on every game's end screen). It opens in a new tab; a logbook entry read again has none. */
+const RP_SUPPORT='<p class="rp-sup"><a href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a></p>';
 const STAMP={lot:"Tender lost",cato:"CATO",eject:"Nozzle lost",burnthrough:"Burn-through",hangfire:"Hang fire",chuff:"Chuffing",spec:"Spec miss",yield:"Case yielded"};
 const RSO_LINES={
   A:["Clean curve. Write it up and go home early.","It did what you said it would. Rare. Signed.","Textbook. I'll pin the trace on the blockhouse wall."],
@@ -122,7 +125,7 @@ function renderReport(){
     ${hintCard(L)}${bill}<details class="card rp-bh"><summary>Blockhouse data: this motor against its ratings</summary><ul class="mono">${blockhouse.map(x=>`<li>${x.startsWith("<button")?x:esc(x)}</li>`).join("")}</ul>
       <p class="hint"><button type="button" class="gl" data-g="blockhouse">The blockhouse</button>. ${full?"Every real motor is a little different. These are the dice this one rolled; the next motor rolls again.":"The basic data logger only catches the batch and the case. Blockhouse instruments (Facilities) read the rest: closures, liner, igniter, throat wear, voids and cracks."}</p></details>
     <footer class="rp-sign"><p>“${esc(rsoLine(key,L.n))}”</p><p class="sig">R. Abenov, RSO</p></footer>
-    <div class="rp-act">${act}${canShareSheet(L)?`<button type="button" class="btn" id="rpSheet">Data sheet</button>`:""}</div>`;
+    <div class="rp-act">${act}${canShareSheet(L)?`<button type="button" class="btn" id="rpSheet">Data sheet</button>`:""}</div>${L.replay?"":RP_SUPPORT}`;
   initReportTap();drawReportChart();}
 /* "Why it differed from the bench" (1.4): on a firing that ran to the end, what moved the real motor away from the
    bench's 20 °C prediction, one cause at a time (sim/explain.js), as a share of each spec number. With the basic logger

@@ -23,6 +23,14 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: hints, motor library, personal bests, balance pass | 1.7.0.0 | Done |
 | After 1.0: the Longlight Passport stamp | 1.7.1.0 | Done |
 | After 1.0: security fixes (motor names, logbook lots, stands) | 1.7.1.1 | Done |
+| After 1.0: a Support Longlight link on the report | 1.7.2.0 | Done |
+
+## 1.7.2.0 — A Support Longlight link at the foot of the report
+
+Kelbo asked for a Support Longlight button on every game's end screen (8 December 2026). Burn Rate's end screen is the
+range report, so the link sits at its foot, under the buttons: small, muted and underlined. It opens the studio's tip
+page (https://longlight.games/support.html) in a new tab, so the report stays open. A logbook entry read again has
+none. `RP_SUPPORT` in `src/app/report.js`, `.rp-sup` in the stylesheet. No sim change, no save change.
 
 ## 1.7.1.1 — A pasted code can't fill the motor list or freeze a report
 

@@ -136,22 +136,24 @@ function openLogbook(){
     :`<p class="hint">No firings yet. Every motor you fire is written up here, and you can read its report again.</p>`;
   showScreen("logbook");}
 
-/* ---- saves: three slots, backups ---- */
-function savesSheet(){
+/* ---- saves: three slots, backups. part ("code" or "cloud", from the Saves card in Settings, app/menu.js) scrolls to that part;
+   the header's "‹ Settings" button goes back to Settings ---- */
+function savesSheet(part){
   const when=t=>t?new Date(t).toLocaleString("en-GB",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const rows=[];for(let i=1;i<=SLOTS;i++){const s=slotInfo(i);
     rows.push(`<li class="slot"><div><b>Slot ${i}</b><small>${s?esc(s.text)+(s.savedAt?" · "+when(s.savedAt):""):"empty"}</small></div>
       <div class="row"><button type="button" class="btn sm" data-slot-save="${i}">Save here</button>${s?`<button type="button" class="btn sm" data-slot-load="${i}">Load</button><button type="button" class="btn sm" data-slot-clear="${i}">Clear</button>`:""}</div></li>`);}
   openSheet("Saves and backups",`<h3>On this phone</h3><p class="hint">The game saves itself as you play. A slot keeps an extra copy.</p><ul class="slots">${rows.join("")}</ul>
     <p class="hint" data-bk-store hidden></p>
-    <h3>Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
+    <h3 id="svCode">Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
     <div class="row wrap"><button type="button" class="btn pri" data-bu="backup">Back up</button><button type="button" class="btn pri" data-bu="restore">Restore</button></div>
     <div class="row wrap"><button type="button" class="btn" data-bu="file">Save backup file</button><button type="button" class="btn" data-bu="load">Load backup file</button></div>
-    <h3>Cloud backup</h3><div class="clblock">${clHtml()}</div>
+    <h3 id="svCloud">Cloud backup</h3><div class="clblock">${clHtml()}</div>
 ${ppSupported()?`
     <h3>Longlight Passport</h3><div class="row wrap"><button type="button" class="btn" id="ppAdd" style="border-color:#D97757">Add to Longlight Passport</button></div>
     <p class="hint">Puts your best numbers (contracts delivered, A grades, tier) on the Longlight Passport with the studio's other games. Opens longlight.games in a new tab.</p>`:""}`);
-  buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);}   // app/passport.js
+  buStoreLine();const pp=$("ppAdd");if(pp)pp.addEventListener("click",ppOpen);$("sheetPrev").hidden=false;
+  const to=part==="code"?$("svCode"):part==="cloud"?$("svCloud"):null;if(to)$("sheetBody").scrollTop=Math.max(0,to.offsetTop-8);}   // app/passport.js
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");if(!b)return;const d=b.dataset;
   if(d.slotSave){const i=+d.slotSave;if(slotInfo(i)&&!confirm(`Overwrite slot ${i}?`))return;
     if(saveSlot(i)){toast(`Saved to slot ${i}`);savesSheet();}else toast("This browser wouldn't save (storage full or blocked).");}

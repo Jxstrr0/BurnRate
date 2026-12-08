@@ -53,6 +53,7 @@ app/gfx.js
 app/save.js
 app/savecode.js
 app/cloud.js
+app/menu.js
 app/designer.js
 app/scatter.js
 app/game.js

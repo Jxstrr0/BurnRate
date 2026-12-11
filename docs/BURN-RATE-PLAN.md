@@ -22,6 +22,7 @@ sections below are updated to match.
 
 | Date | Question | Answer |
 | --- | --- | --- |
+| 11 Dec 2026 | Anonymous play counts | **Yes, the Prairie Engine Works way** (Kelbo asked for PostHog play counts in every game): cookieless notes to PostHog from `burnrate.longlight.games` only, off on itch.io, a Play counts switch in Settings › Help and about, a new phone-only key `brn-analytics` ("off" only, never backed up). This replaces the "no analytics" line in 11.4 |
 | 16 Nov 2026 | The stuck hint | **Both**: after 2 missed firings on a career job your partner leaves a note on the report with a free hint, and the Job sheet's Hint button works any time, for a share of the job's pay (5%, at least 50 cr) until the free note is earned. Always free in the Sandbox; never on the Daily Spec or the free bench. A hint names the biggest problem and one control and which way to move it, never the number. Settings > Hint notes turns the report's note off. The hint is the balance bot's own next move (`sim/hint.js`), so the bot and the bench agree |
 | 16 Nov 2026 | Motor library | **A new key, `brn-library`**: up to 12 saved motors on the Data sheet, usable in every career, the free bench, the Sandbox and the Daily Spec. A motor with parts the career hasn't opened shows its tier and those parts load locked. It is in the backup code, and a restore merges it into the phone's library rather than replacing it |
 | 16 Nov 2026 | Personal bests | **Per job, across all careers on this phone**: the best grade and the fewest firings to deliver each job, kept in `brn-library`. Shown on the job board, in the Job sheet, and on the report with "new best" when beaten. The Daily Spec keeps its own best and streak |
@@ -548,7 +549,7 @@ docs/          this plan, LONGLIGHT-STUDIO.md, PROGRESS.md
 - Branch, PR, merge on green; never push to `main`. Small PRs Kelbo can read
   on a phone. Merging to `main` deploys.
 - CI on every PR: `node build.js --check` and the sim tests.
-- No backend, accounts, analytics, ads or API keys.
+- No backend, accounts, ads or API keys. Analytics: Cloudflare visit counts and cookieless PostHog play counts only (section 0, 11 Dec 2026).
 - Use the name Kelbo only, never a real name.
 - End every task with a plain summary and how to test it on a phone.
 

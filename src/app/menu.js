@@ -28,9 +28,16 @@ function mnSum(k){const g=GFX_OPTS.find(o=>o[0]===(SETTINGS.gfx||"auto")),th=THE
   return k==="sound"?`${SETTINGS.sound?"On":"Off"} · voice ${MN_VOICE[SETTINGS.voice||"en"]||"English"} · vibration ${mnOn(SETTINGS.haptics)}`
     :k==="display"?`${th?th[1]:"Day"} · ${g?g[1]:"Auto"}`
     :k==="game"?`hints ${mnOn(SETTINGS.hints)} · coach cards ${mnOn(SETTINGS.coach)}`
-    :"coach cards again, the studio, version";}
+    :`coach cards again${AN_ITCH?"":` · play counts ${anPref()}`} · the studio, version`;}
 const mnFold=(k,name,body)=>`<details class="mfold" data-fold="${k}"><summary><b>${name}</b><small data-msum="${k}">${esc(mnSum(k))}</small></summary><div class="mfbody">${body}</div></details>`;
 function mnSums(){document.querySelectorAll("#sheetBody [data-msum]").forEach(el=>{el.textContent=mnSum(el.dataset.msum);});}
+
+/* Help and about's Play counts switch (anonymous play counts, app/analytics.js; 1.7.6.0). Hidden on itch.io. On is the
+   default; Off is kept in brn-analytics on this phone, never in a save or a backup. */
+function anBlock(){if(AN_ITCH)return"";const on=anPref()!=="off";
+  return`<fieldset class="seg-f" id="anBlock"><legend>Play counts</legend><div class="seg two" role="radiogroup" aria-label="Play counts">${[[true,"On"],[false,"Off"]].map(([v,n])=>
+      `<button type="button" role="radio" aria-checked="${on===v}" data-an="${v?1:0}" class="btn sm${on===v?" on":""}">${n}</button>`).join("")}</div>
+    <p class="hint">Counts which parts of the game get played, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your save, your codes or anything you type. <a href="https://longlight.games/privacy.html" target="_blank" rel="noopener">Privacy</a></p></fieldset>`;}
 
 /* the settings sheet (title screen) */
 function settingsSheet(){
@@ -53,7 +60,7 @@ function settingsSheet(){
     mnFold("game","Game",onOff("hints","Hint notes",`<p class="hint">After ${BURN_SIM.CAREER.hintFreeAfter} misses on a job, your partner offers a free hint on the report. The Job sheet's Hint button works either way.</p>`)+
       onOff("coach","Coach cards",`<p class="hint">Short tips on your first job, each shown once.</p>`))+
     mnFold("help","Help and about",`<div class="row wrap"><button type="button" class="btn" id="coachAgain">Show the coach cards again</button></div>
-      <p class="hint">Tap any underlined word on the bench or a report to read what it means.</p>
+      <p class="hint">Tap any underlined word on the bench or a report to read what it means.</p>${anBlock()}
       <p class="hint">Burn Rate is made by Longlight Interactive. <a href="https://longlight.games/" target="_blank" rel="noopener">The studio's site</a> lists its other games.</p>`)+
     `<footer class="mfoot"><a href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a><p>Burn Rate ${esc(VERSION)} · © 2026 Kelbo / Longlight Interactive</p></footer>`);
   const body=$("sheetBody");
@@ -62,6 +69,9 @@ function settingsSheet(){
     body.querySelectorAll("details.mfold[open]").forEach(x=>{if(x!==d)x.open=false;});},true);
   body.addEventListener("click",e=>{
     const sv=e.target.closest("[data-msv]");if(sv){savesSheet(sv.dataset.msv);return;}
+    const an=e.target.closest("[data-an]");
+    if(an){const on=an.dataset.an==="1";anSet(on);
+      body.querySelectorAll("[data-an]").forEach(x=>{const o=x===an;x.classList.toggle("on",o);x.setAttribute("aria-checked",o);});mnSums();return;}
     if(e.target.closest("#coachAgain")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");return;}
     const th=e.target.closest("[data-theme-set]");
     if(th){SETTINGS.theme=th.dataset.themeSet;saveSettings();applyTheme();

@@ -79,6 +79,10 @@ Cloudflare Web Analytics (`static.cloudflareinsights.com/beacon.min.js`, loaded 
 page views, visits and load speed for Longlight Interactive. It sets no cookies and keeps no personal data. It is the
 only thing the game loads from another address.
 
+Play counts (1.7.6.0): on burnrate.longlight.games only, the game sends short anonymous notes (which parts get played)
+to PostHog in its cookieless mode, with no SDK, no cookies and no id (`src/app/analytics.js`). Switch them off in
+Settings, Help and about, Play counts. The studio's privacy page says what they hold: https://longlight.games/privacy.html
+
 ## Store art
 
 The cover on the studio site is a frame captured from the game's own 3D stand

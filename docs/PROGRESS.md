@@ -26,6 +26,18 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: a Support Longlight link on the report | 1.7.2.0 | Done |
 | After 1.0: a tidier Saves sheet and cloud backup | 1.7.3.0 | Done |
 | After 1.0: one settings layout in every Longlight game | 1.7.4.0 | Done |
+| After 1.0: anonymous play counts | 1.7.6.0 | Done |
+
+## 1.7.6.0 — Anonymous play counts
+
+Anonymous play counts, no cookies; switch them off in Settings.
+
+Kelbo asked for PostHog play counts in every game, the way Prairie Engine Works does it (11 December 2026).
+`src/app/analytics.js` (adapted from PEW's) sends short cookieless notes to PostHog from burnrate.longlight.games only:
+`$pageview`, `game_ready`, `game_started`, `motor_fired`, `support_tapped` and `$pageleave`. No SDK, no cookies, no id,
+never a save, a code or a name. Off on itch.io and any other host, and when Settings › Help and about › Play counts is
+Off (`brn-analytics`, this phone only, never in a backup). Three new save-code checks. The service worker already leaves
+other addresses and POSTs alone. No sim change, no save change.
 
 ## 1.7.4.0 — One settings layout in every Longlight game
 

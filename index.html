@@ -3805,8 +3805,9 @@ return{unlock,setOn,stop,beep,voice:{lang:voiceLang,preload:voicePreload,ready:v
    The app glue reads BURN_SIM and draws the page; it is the only place that touches localStorage.
    Storage (plan section 11.3): every key starts "brn-": brn-settings (this phone only), brn-save (the game,
    app/save.js), brn-slot1..3 (save slots) and brn-library
-   (saved motors and personal bests, every career on this phone; app/save.js, 1.7). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.7.5.1";
+   (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
+   switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
+const VERSION="1.7.6.0";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4525,9 +4526,16 @@ function mnSum(k){const g=GFX_OPTS.find(o=>o[0]===(SETTINGS.gfx||"auto")),th=THE
   return k==="sound"?`${SETTINGS.sound?"On":"Off"} · voice ${MN_VOICE[SETTINGS.voice||"en"]||"English"} · vibration ${mnOn(SETTINGS.haptics)}`
     :k==="display"?`${th?th[1]:"Day"} · ${g?g[1]:"Auto"}`
     :k==="game"?`hints ${mnOn(SETTINGS.hints)} · coach cards ${mnOn(SETTINGS.coach)}`
-    :"coach cards again, the studio, version";}
+    :`coach cards again${AN_ITCH?"":` · play counts ${anPref()}`} · the studio, version`;}
 const mnFold=(k,name,body)=>`<details class="mfold" data-fold="${k}"><summary><b>${name}</b><small data-msum="${k}">${esc(mnSum(k))}</small></summary><div class="mfbody">${body}</div></details>`;
 function mnSums(){document.querySelectorAll("#sheetBody [data-msum]").forEach(el=>{el.textContent=mnSum(el.dataset.msum);});}
+
+/* Help and about's Play counts switch (anonymous play counts, app/analytics.js; 1.7.6.0). Hidden on itch.io. On is the
+   default; Off is kept in brn-analytics on this phone, never in a save or a backup. */
+function anBlock(){if(AN_ITCH)return"";const on=anPref()!=="off";
+  return`<fieldset class="seg-f" id="anBlock"><legend>Play counts</legend><div class="seg two" role="radiogroup" aria-label="Play counts">${[[true,"On"],[false,"Off"]].map(([v,n])=>
+      `<button type="button" role="radio" aria-checked="${on===v}" data-an="${v?1:0}" class="btn sm${on===v?" on":""}">${n}</button>`).join("")}</div>
+    <p class="hint">Counts which parts of the game get played, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your save, your codes or anything you type. <a href="https://longlight.games/privacy.html" target="_blank" rel="noopener">Privacy</a></p></fieldset>`;}
 
 /* the settings sheet (title screen) */
 function settingsSheet(){
@@ -4550,7 +4558,7 @@ function settingsSheet(){
     mnFold("game","Game",onOff("hints","Hint notes",`<p class="hint">After ${BURN_SIM.CAREER.hintFreeAfter} misses on a job, your partner offers a free hint on the report. The Job sheet's Hint button works either way.</p>`)+
       onOff("coach","Coach cards",`<p class="hint">Short tips on your first job, each shown once.</p>`))+
     mnFold("help","Help and about",`<div class="row wrap"><button type="button" class="btn" id="coachAgain">Show the coach cards again</button></div>
-      <p class="hint">Tap any underlined word on the bench or a report to read what it means.</p>
+      <p class="hint">Tap any underlined word on the bench or a report to read what it means.</p>${anBlock()}
       <p class="hint">Burn Rate is made by Longlight Interactive. <a href="https://longlight.games/" target="_blank" rel="noopener">The studio's site</a> lists its other games.</p>`)+
     `<footer class="mfoot"><a href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a><p>Burn Rate ${esc(VERSION)} · © 2026 Kelbo / Longlight Interactive</p></footer>`);
   const body=$("sheetBody");
@@ -4559,6 +4567,9 @@ function settingsSheet(){
     body.querySelectorAll("details.mfold[open]").forEach(x=>{if(x!==d)x.open=false;});},true);
   body.addEventListener("click",e=>{
     const sv=e.target.closest("[data-msv]");if(sv){savesSheet(sv.dataset.msv);return;}
+    const an=e.target.closest("[data-an]");
+    if(an){const on=an.dataset.an==="1";anSet(on);
+      body.querySelectorAll("[data-an]").forEach(x=>{const o=x===an;x.classList.toggle("on",o);x.setAttribute("aria-checked",o);});mnSums();return;}
     if(e.target.closest("#coachAgain")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");return;}
     const th=e.target.closest("[data-theme-set]");
     if(th){SETTINGS.theme=th.dataset.themeSet;saveSettings();applyTheme();
@@ -4956,7 +4967,9 @@ function parentScreen(id){return id==="board"?"title":id==="logbook"?"board":id=
 function showScreen(id){
   coachOff();if(id!=="fire"&&id!=="report")BURN_SOUND.voice.stop();   // Ruslan stops talking when you leave the stand and the report
   if(id!=="design")dz3dOff();   // the 3D bench view gives the canvas back
+  const was=SCREENS.find(s=>!$(s).hidden);
   for(const s of SCREENS)$(s).hidden=s!==id;
+  anScreen(was,id);   // leaving the title into play (app/analytics.js)
   document.body.classList.toggle("has-go",id==="design");
   window.scrollTo(0,0);
   if(id!=="title"&&!(history.state&&history.state.brnScreen)){try{history.pushState({brnScreen:1},"");}catch(e){}}
@@ -5839,7 +5852,7 @@ function bestNote(b){if(!b)return"";const fs=n=>`${n} firing${n===1?"":"s"}`;
   if(b.first)return`<p class="rp-best">First delivery of this job on this phone: <b>${esc(b.l)} in ${fs(b.n)}</b>. That's the best to beat.</p>`;
   if(b.grade||b.fewer)return`<p class="rp-best new"><b>A new best</b>: ${b.grade?`grade ${esc(b.l)}, better than ${esc(b.prev.l)}`:`grade ${esc(b.l)}`}${b.fewer?`, in ${fs(b.n)} (was ${b.prev.n})`:`, in ${fs(b.n)}`}.</p>`;
   return`<p class="rp-best">Your best on this job: <b>${esc(b.best.l)} in ${fs(b.best.n)}</b>.</p>`;}
-function openReport(){renderReport();showScreen("report");coachReport();if(GAME.last&&!GAME.last.replay&&rsoSaid)BURN_SOUND.voice.say(rsoSaid);}
+function openReport(){anFired();renderReport();showScreen("report");coachReport();if(GAME.last&&!GAME.last.replay&&rsoSaid)BURN_SOUND.voice.say(rsoSaid);}
 function renderReport(){
   const L=GAME.last;if(!L)return;
   /* a lot: the details below are for the selected motor; the stamp is the lot's */
@@ -6454,6 +6467,86 @@ const ppSupported=()=>typeof LonglightPassport!=="undefined"&&LonglightPassport.
 /* the button: open the Passport with the stamp, straight from the tap (the browser only allows a new tab from one) */
 function ppOpen(){const s=ppMake();if(!s){toast("Start a career first");return;}ppSync();
   LonglightPassport.open(s).catch(()=>toast("Couldn't open the Passport"));}
+// Adapted from Prairie Engine Works src/app/analytics.js (11 December 2026)
+/* ===================== app/analytics.js: anonymous play counts (1.7.6.0, Kelbo, 11 December 2026) =====================
+   Kelbo wants to see how his games are really played, the same way Prairie Engine Works does it. This file sends short
+   anonymous notes to PostHog (the studio's analytics service, stored in the United States) in its cookieless mode:
+   nothing is stored on the phone for it, no id is made here, and PostHog throws the IP address away and tells visits
+   apart with a code that changes every day. There is no SDK: each batch of notes is one small POST this file builds
+   itself, so what leaves the phone is exactly what is written here. No screen recordings, no autocapture.
+     What a note may carry: its name, the game version, the open screen, seconds played, the kind of device, and a few
+   plain facts about what just happened (how the player started, did the motor pass, what broke it). anClean lets
+   through numbers, true or false and short plain words only. Never a save, a backup or cloud code, a startup or motor
+   name, or anything typed.
+     Off on itch.io (AN_ITCH), off on any address but burnrate.longlight.games (a local copy, a preview), and off when
+   the player switches it off in Settings, Help and about, Play counts. That choice lives in brn-analytics on this phone
+   ("off" only; nothing is stored while it is on): like brn-cloud it is not a save key (never in a backup code, a slot
+   or the cloud copy; not in buMake or buWrite).
+     anTrack(name, props)  queue a note (sent a moment later, several at once)
+     anReady()             start(): the title is up (game_ready), and whether this phone had a career before
+     anScreen(from, to)    showScreen: leaving the title into play (game_started)
+     anFired()             openReport: a firing finished (motor_fired)
+     anOn / anSet          is it on; the Settings switch
+   The privacy page (https://longlight.games/privacy.html) says all of this in plain words: keep the two in step. ===================== */
+const AN_TOKEN="phc_pu8YscfDveLzvjrL9YFFZUVsnMKpKj5unJZwBQKvpbAP",   // PostHog's public project token: it can only send notes, never read them
+  AN_URL="https://us.i.posthog.com/i/v0/e/",AN_HOST="burnrate.longlight.games",AN_KEY="brn-analytics",
+  AN_WAIT=1500,AN_MAX=400,   // notes go out together 1.5 s after the first; at most 400 a visit, so a loop can't flood the free plan
+  AN_ITCH=/(^|\.)(itch\.zone|itch\.io|hwcdn\.net)$/.test(location.hostname);
+const AN_Q=[],AN_T0=Date.now();let AN_N=0,AN_TIMER=0,AN_BASE=null,AN_HAD=null,AN_SEED="",AN_STARTED=false;
+function anPref(){try{return localStorage.getItem(AN_KEY)==="off"?"off":"on";}catch(e){return"on";}}
+function anOn(){return location.hostname===AN_HOST&&!AN_ITCH&&anPref()!=="off";}
+/* only plain facts leave: a finite number, true or false, or a short word made of letters, digits, spaces and . : + - _ */
+function anClean(p){const o={};if(!p||typeof p!=="object")return o;
+  for(const k of Object.keys(p)){const v=p[k];if(!/^[a-z_]{1,24}$/.test(k))continue;
+    if(typeof v==="boolean"||(typeof v==="number"&&isFinite(v)))o[k]=v;
+    else if(typeof v==="string"&&/^[\w .:+-]{1,40}$/.test(v))o[k]=v;}
+  return o;}
+/* an address with everything after the path cut off, so nothing in a query or a # can ride along */
+function anUrl(u){try{const x=new URL(u);return x.origin+x.pathname;}catch(e){return"";}}
+/* the facts every note shares, worked out once: where the game is, the kind of device, how it was reached */
+function anBase(){if(AN_BASE)return AN_BASE;const ua=navigator.userAgent||"",ref=anUrl(document.referrer);let tz="";
+  try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){}
+  let pwa=false;try{pwa=!!(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}catch(e){}
+  AN_BASE={distinct_id:"$posthog_cookieless",$cookieless_mode:true,$process_person_profile:false,$lib:"longlight-lite",token:AN_TOKEN,   // cookieless: PostHog makes the daily code itself
+    $host:location.host,$pathname:location.pathname,$current_url:location.origin+location.pathname,
+    $raw_user_agent:ua,$timezone:tz,$browser_language:navigator.language||"",   // PostHog needs the browser's own description to make the daily code, then drops it
+    $device_type:/iPad|Tablet/i.test(ua)?"Tablet":/Mobi|iPhone|iPod|Android/i.test(ua)?"Mobile":"Desktop",
+    $os:/iPhone|iPad|iPod/.test(ua)?"iOS":/Android/.test(ua)?"Android":/Windows/.test(ua)?"Windows":/CrOS/.test(ua)?"Chrome OS":/Mac OS X/.test(ua)?"Mac OS X":/Linux/.test(ua)?"Linux":"",
+    $browser:/Edg\//.test(ua)?"Microsoft Edge":/Firefox\/|FxiOS/.test(ua)?"Firefox":/Chrome\/|CriOS/.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"",
+    $screen_width:screen.width,$screen_height:screen.height,$viewport_width:innerWidth,$viewport_height:innerHeight,
+    $referrer:ref||"$direct",$referring_domain:ref?new URL(ref).hostname:"$direct",
+    site:AN_HOST,version:VERSION,pwa};
+  return AN_BASE;}
+function anSend(beacon){clearTimeout(AN_TIMER);AN_TIMER=0;if(!AN_Q.length)return;
+  const body=JSON.stringify({api_key:AN_TOKEN,batch:AN_Q.splice(0),sent_at:new Date().toISOString()});
+  try{if(beacon&&navigator.sendBeacon){navigator.sendBeacon(AN_URL,new Blob([body],{type:"text/plain"}));return;}   // the page is going away: a beacon outlives it
+    fetch(AN_URL,{method:"POST",body,headers:{"Content-Type":"text/plain"},keepalive:true,credentials:"omit"}).catch(()=>{});}catch(e){}}   // offline or blocked: the notes are dropped, never kept
+/* the screen showing now (title, board, design, fire, report, logbook), so the last note of a visit says where the player stopped */
+function anShown(){try{for(const s of SCREENS){const el=$(s);if(el&&!el.hidden)return s;}}catch(e){}return"";}
+function anTrack(name,props){try{if(!anOn()||AN_N>=AN_MAX||!/^\$?[a-z_]{1,32}$/.test(name))return;AN_N++;
+    const p=Object.assign(anClean(props),anBase()),sc=anShown();
+    if(sc)p.screen=sc;
+    p.played_s=Math.round((Date.now()-AN_T0)/1000);
+    AN_Q.push({event:name,properties:p,timestamp:new Date().toISOString()});
+    if(!AN_TIMER)AN_TIMER=setTimeout(anSend,AN_WAIT);}catch(e){}}
+/* start(): the title screen is up. Whether this phone had a career before is read here, before anything is played */
+function anReady(){AN_HAD=!!(S&&S.career);AN_SEED=AN_HAD?String(S.career.seed):"";anTrack("game_ready",{load_s:Math.round(performance.now()/100)/10});}
+/* showScreen: the first time a visit leaves the title, it goes into play (a career, the Daily Spec, the Sandbox or the free bench) */
+function anScreen(from,to){if(AN_STARTED||from!=="title"||to==="title")return;AN_STARTED=true;
+  const m=typeof GAME!=="undefined"&&GAME.mode,c=S&&S.career;
+  const fresh=!!c&&String(c.seed)!==AN_SEED&&c.day===1&&!(c.log&&c.log.length);   // a career signed this visit (a loaded slot still counts as continue)
+  const how=m==="career"?(fresh?"new":"continue"):(m==="daily"||m==="sandbox"||m==="free")?m:"other";
+  anTrack("game_started",{how,first:!AN_HAD});}
+/* openReport: a firing finished (never a logbook replay, and once per firing) */
+function anFired(){const L=GAME.last;if(!L||L.replay||L.an)return;L.an=1;
+  anTrack("motor_fired",{mode:GAME.mode,passed:!!(L.g&&L.g.pass),failure:L.f&&L.f.failure&&L.f.failure.key||"none",lot:!!L.lot});}
+/* the Settings switch (Help and about): On is the default; Off is remembered on this phone and nothing more is sent */
+function anSet(on){if(AN_ITCH)return;try{if(on)localStorage.removeItem(AN_KEY);else{AN_Q.length=0;clearTimeout(AN_TIMER);AN_TIMER=0;localStorage.setItem(AN_KEY,"off");}}catch(e){}}
+(()=>{document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('a[href^="https://longlight.games/support"]');   // the Support Longlight links (Settings' foot, the report)
+    if(a)anTrack("support_tapped",{from:a.closest(".mfoot")?"settings":a.closest(".rp-sup")?"report":"other"});},true);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")anSend(true);});   // a phone often never says goodbye: send what is waiting whenever the game is put away
+  window.addEventListener("pagehide",()=>{anTrack("$pageleave");anSend(true);});
+  anTrack("$pageview",{});})();
 /* ===================== app/boot.js: start-up and the title screen =====================
    start() runs once the page has parsed: settings, the save, the title, then the loading splash goes. */
 function start(){
@@ -6464,6 +6557,7 @@ function start(){
   initFiring();initReport();
   if(/[?&]debug=1\b/.test(location.search))debugPage();
   if(typeof __ldDone==="function")__ldDone();
+  anReady();   // anonymous play counts: the title is up (app/analytics.js)
   setTimeout(gfxLoad,2500);   // fetch the 3D stand once the title is up (app/gfx.js)
 }
 start();

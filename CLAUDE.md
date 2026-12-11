@@ -25,7 +25,8 @@ weapons.
 - Everything is self-hosted: fonts in `fonts/` (OFL), the studio logo in `assets/studio/`, and from stage 7 three.js
   vendored in `lib/`. **No CDN, no backend, no accounts, no ads, no API keys.** The one outside request is Cloudflare
   Web Analytics (`static.cloudflareinsights.com/beacon.min.js` in `src/html/tail.html`, cookieless visit counts, the same
-  beacon as every Longlight game; Kelbo, 1.6.1.1). No other analytics.
+  beacon as every Longlight game; Kelbo, 1.6.1.1). The other is anonymous play counts to PostHog (1.7.6.0, below). No
+  other analytics.
 - PWA: `manifest.webmanifest`, `icons/`, and the generated `sw.js`. Installed copies work offline.
 - Assets: CC0 and CC-BY only (never NC or ND), each with a line in `CREDITS.md`. Generated art (Higgsfield) is credited
   as AI-generated; **never spend Higgsfield or ElevenLabs credits without Kelbo's yes** (quote the cost first).
@@ -78,7 +79,9 @@ local copy: `python3 -m http.server` in the repo root. The service worker only r
   1.7 `brn-library` (saved motors and personal bests, every career on this phone; backed up, merged on a restore), and
   from 1.7.1 `brn-passport` (the Longlight Passport stamp, `src/app/passport.js`; rebuilt on every save, never backed up;
   `passport-stamp.html` at the root is the studio kit's bridge page: change nothing in it but its key), and from
-  1.7.3 `brn-cloud` (this phone's cloud backup switch and cloud code, `src/app/cloud.js`; never backed up, never sent).
+  1.7.3 `brn-cloud` (this phone's cloud backup switch and cloud code, `src/app/cloud.js`; never backed up, never sent), and
+  from 1.7.6 `brn-analytics` (the Play counts switch, `src/app/analytics.js`: "off" only, removed when switched back on;
+  never backed up, in `check-savecode.js`'s `PHONE_ONLY`).
   **Stop and ask before adding a key.** All access in try/catch.
 - Caches all start `brn-`; the service worker only ever deletes `brn-` caches. Never `localStorage.clear()`, never touch
   another prefix.
@@ -136,6 +139,20 @@ or New career on a first visit), this game's own extras in a two-column grid (Ne
 design), then the row every game shares, **Saves** (a dot for how safe the save is, the Settings Saves card's count),
 **Settings** and **Help** (`helpSheet`, `src/app/menu.js`), in that order, and the studio foot. `renderTitle` in
 `src/app/career.js`. Keep new title buttons in the extras grid, never in the shared row.
+
+## Anonymous play counts
+
+1.7.6.0 (Kelbo, 11 December 2026: see how people really play, the same way as Prairie Engine Works). `src/app/analytics.js`
+sends short notes to PostHog in its cookieless mode (nothing stored on the phone, no id, IP thrown away; no SDK, the file
+builds each POST itself to `us.i.posthog.com/i/v0/e/`): `$pageview`, `game_ready {load_s}` (`anReady`, from `start` in
+`src/app/boot.js`), `game_started {how, first}` (`anScreen`, from `showScreen` in `src/app/designer.js`, the first time a
+visit leaves the title; how is new, continue, daily, sandbox or free), `motor_fired {mode, passed, failure, lot}`
+(`anFired`, from `openReport` in `src/app/report.js`, never a logbook replay), `support_tapped {from}` and `$pageleave`,
+each with the version, the open screen and seconds played. `anClean` lets through numbers, true or false and short plain
+words only: never send a save, a code, a startup or motor name or anything typed, and never add an id. Sent only from
+burnrate.longlight.games; off on itch (`AN_ITCH`), off on any other host, and off when Settings › Help and about › Play
+counts is Off (`brn-analytics`). No screen recordings, no autocapture. A new note or a new fact on one needs the studio's
+privacy page (`privacy.html` in `Jxstrr0/Kelbo.Website`) kept true. The numbers live in PostHog, never in this repo.
 
 ## Current status
 

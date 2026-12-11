@@ -67,6 +67,7 @@
 | `app/coach.js` | the coach-card tour on the first job: one-off cards that ring what they talk about; switch and "seen" in `brn-settings` |
 | `app/share.js` | the motor data sheet: a 1080 × 1350 picture of a passed motor's certificate, shared as a PNG or saved |
 | `app/debug.js` | the `?debug=1` bench: reference motors, predicted curves, data sheet |
+| `app/analytics.js` | anonymous play counts (1.7.6.0): cookieless notes to PostHog from the live site only (`anTrack`, `anClean`, `anReady`, `anScreen`, `anFired`), the Play counts switch (`brn-analytics`) |
 | `app/boot.js` | `start()`: settings, loads the save, version line, hides the splash; closes the app `<script>` |
 | `html/tail.html` | `</body></html>` |
 

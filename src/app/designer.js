@@ -359,7 +359,9 @@ function parentScreen(id){return id==="board"?"title":id==="logbook"?"board":id=
 function showScreen(id){
   coachOff();if(id!=="fire"&&id!=="report")BURN_SOUND.voice.stop();   // Ruslan stops talking when you leave the stand and the report
   if(id!=="design")dz3dOff();   // the 3D bench view gives the canvas back
+  const was=SCREENS.find(s=>!$(s).hidden);
   for(const s of SCREENS)$(s).hidden=s!==id;
+  anScreen(was,id);   // leaving the title into play (app/analytics.js)
   document.body.classList.toggle("has-go",id==="design");
   window.scrollTo(0,0);
   if(id!=="title"&&!(history.state&&history.state.brnScreen)){try{history.pushState({brnScreen:1},"");}catch(e){}}

@@ -14,7 +14,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
 const ROOT = __dirname, FILES = ["save.js", "savecode.js"].map(f => path.join(ROOT, "src", "app", f));
-const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings", "brn-passport", "brn-cloud"];   // brn-passport: the Longlight Passport stamp (app/passport.js), rebuilt from the save on every save, never backed up; brn-cloud: this phone's cloud backup code and switch (app/cloud.js), never backed up or sent
+const KEYS = ["brn-save", "brn-slot1", "brn-slot2", "brn-slot3", "brn-library"], PHONE_ONLY = ["brn-settings", "brn-passport", "brn-cloud", "brn-analytics"];   // brn-passport: the Longlight Passport stamp (app/passport.js), rebuilt from the save on every save, never backed up; brn-cloud: this phone's cloud backup code and switch (app/cloud.js), never backed up or sent; brn-analytics: this phone's Play counts switch ("off" only, app/analytics.js), never backed up
 
 /* ---- the real sim, to make realistic careers ---- */
 function loadSim() {
@@ -397,6 +397,57 @@ check("a backup code never carries this phone's cloud code", () => {
   const code = ctx.buCode(), back = ctx.buRead(code);
   assert(!JSON.stringify(back).includes("K7QF2MXP9WCDHT4R"));
   assert(!code.includes("K7QF2MXP9WCDHT4R"));
+});
+
+/* ---- anonymous play counts (src/app/analytics.js, 1.7.6.0): what a note may carry, when it is on, and its key ---- */
+function loadAn(host, st) {
+  const sent = [], ctx = {
+    localStorage: st || fakeStorage(), location: { hostname: host, host, pathname: "/", origin: "https://" + host },
+    navigator: { userAgent: "Mozilla/5.0 (iPhone)", language: "en-CA", sendBeacon: () => true },
+    document: { addEventListener() {}, referrer: "", visibilityState: "visible" }, addEventListener() {},
+    screen: { width: 390, height: 844 }, innerWidth: 390, innerHeight: 844, VERSION: "test", S: null, GAME: { mode: null },
+    SCREENS: [], $: () => null, performance: { now: () => 1234 }, Intl, URL, Blob: function () {}, JSON, Math, Date, Object,
+    setTimeout: () => 1, clearTimeout() {}, fetch: (u, o) => { sent.push(o.body); return Promise.resolve(); }
+  };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "analytics.js"), "utf8") +
+    "\nthis.api={anClean,anOn,anSet,anPref,anTrack,anSend,q:AN_Q,itch:AN_ITCH};", ctx, { filename: "analytics.js" });
+  ctx.api.sent = sent; ctx.api.st = ctx.localStorage;
+  return ctx.api;
+}
+check("play counts: only plain numbers, true or false and short plain words get through", () => {
+  const a = loadAn("burnrate.longlight.games");
+  const out = JSON.parse(JSON.stringify(a.anClean({ how: "new", first: true, load_s: 1.2, bad_num: Infinity, nan: NaN, Name: "x",
+    "with-dash": 1, name: "<b>Saltpan</b>", code: "BRN1:" + "x".repeat(60), obj: { a: 1 }, list: [1], empty: "", ok_word: "cato" })));
+  assert.deepStrictEqual(out, { how: "new", first: true, load_s: 1.2, ok_word: "cato" });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.anClean(null))), {});
+  a.anTrack("Bad Name", {}); a.anTrack("game_started", { how: "new", first: true });
+  assert.strictEqual(a.q.length, 2, "the page view and game_started, never a badly named note");
+  const p = a.q[1].properties;
+  assert.strictEqual(p.distinct_id, "$posthog_cookieless"); assert.strictEqual(p.$process_person_profile, false);
+  assert.strictEqual(p.site, "burnrate.longlight.games"); assert.strictEqual(typeof p.played_s, "number");
+});
+check("play counts: on only at burnrate.longlight.games, off on itch, a preview, a local copy, or when switched off", () => {
+  assert.strictEqual(loadAn("burnrate.longlight.games").anOn(), true);
+  for (const h of ["localhost", "jxstrr0.github.io", "html-classic.itch.zone", "v6p9d9t4.ssl.hwcdn.net", "burnrate.longlight.games.evil.io"]) {
+    const a = loadAn(h); assert.strictEqual(a.anOn(), false, h); assert.strictEqual(a.q.length, 0, h);
+  }
+  assert.strictEqual(loadAn("html-classic.itch.zone").itch, true);
+  const a = loadAn("burnrate.longlight.games");
+  a.anSet(false);
+  assert.strictEqual(a.st.getItem("brn-analytics"), "off"); assert.strictEqual(a.anOn(), false); assert.strictEqual(a.q.length, 0, "switching off clears the queue");
+  a.anTrack("motor_fired", { passed: true }); assert.strictEqual(a.q.length, 0);
+  a.anSet(true);
+  assert.strictEqual(a.st.getItem("brn-analytics"), null, "nothing is stored while it is on"); assert.strictEqual(a.anOn(), true);
+  const st = fakeStorage(); st.setItem("brn-analytics", "off"); assert.strictEqual(loadAn("burnrate.longlight.games", st).anOn(), false);
+});
+check("play counts: a batch is one plain POST with the public token, and a backup code never carries the switch", () => {
+  const a = loadAn("burnrate.longlight.games"); a.anTrack("game_ready", { load_s: 1.2 }); a.anSend(false);
+  assert.strictEqual(a.sent.length, 1); const b = JSON.parse(a.sent[0]);
+  assert.deepStrictEqual(Object.keys(b).sort(), ["api_key", "batch", "sent_at"]); assert.strictEqual(b.batch.length, 2);
+  const ctx = load(); ctx.live = game(); ctx.S = ctx.live; ctx.localStorage.setItem("brn-analytics", "off");
+  const back = ctx.buRead(ctx.buCode());
+  assert(!JSON.stringify(back).includes("brn-analytics")); assert(!JSON.stringify(back).includes('"off"'));
 });
 
 let bad = 0;

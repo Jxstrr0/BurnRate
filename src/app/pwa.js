@@ -21,9 +21,13 @@ const PWA=(()=>{
   if(!("serviceWorker" in navigator)||!web||(local&&!/[?&]sw=1(&|$)/.test(location.search)))return api;
   const sw=navigator.serviceWorker;
   sw.addEventListener("controllerchange",()=>{if(reloading||!waiting)return;reloading=true;location.reload();});
+  /* only a worker that is newer than the one running this page is an update. On a first visit the page starts with no
+     controller and the first worker claims it as soon as it activates; that claim can land before its "installed" event
+     does, so "there is a controller" alone would show the bar to someone who has never played. */
+  const fresh=w=>!!sw.controller&&sw.controller!==w;
   sw.register("sw.js").then(reg=>{
-    const watch=w=>w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&sw.controller)offer(w);});
-    if(reg.waiting&&sw.controller)offer(reg.waiting);
+    const watch=w=>w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&fresh(w))offer(w);});
+    if(reg.waiting&&fresh(reg.waiting))offer(reg.waiting);
     watch(reg.installing);reg.addEventListener("updatefound",()=>watch(reg.installing));
     /* an installed app can stay open for days: look for a new version when it comes back to the front and every few hours */
     const chk=()=>{try{reg.update().catch(()=>{});}catch(_){}};

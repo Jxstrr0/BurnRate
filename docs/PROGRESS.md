@@ -27,6 +27,11 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: a tidier Saves sheet and cloud backup | 1.7.3.0 | Done |
 | After 1.0: one settings layout in every Longlight game | 1.7.4.0 | Done |
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
+| After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
+
+## 1.7.6.1 — Shared visit counter moves to Hull Down's
+
+Kelbo, 17 December 2026: Cloudflare's free plan has 10 Web Analytics sites, so Burn Rate, Late Checkout and Frontier Lab share one counter. It was Scrapline's; now it is Hull Down's, and Scrapline counts only its own visits. The beacon in `src/html/tail.html` uses Hull Down's token. Cloudflare splits visits by address, and past visits stay in Scrapline's site.
 
 ## 1.7.6.0 — Anonymous play counts
 

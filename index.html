@@ -3807,7 +3807,7 @@ return{unlock,setOn,stop,beep,voice:{lang:voiceLang,preload:voicePreload,ready:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.7.6.0";
+const VERSION="1.7.6.1";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -6562,6 +6562,6 @@ function start(){
 }
 start();
 </script>
-<!-- Cloudflare Web Analytics: cookieless visit counts for Longlight (no personal data). -->
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1ca537ec2a4f491c8da70d54d2f5319f"}'></script>
+<!-- Cloudflare Web Analytics: cookieless visit counts for Longlight (no personal data). Shares Hull Down's counter (the free plan has 10 sites); visits are split by address. -->
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "7525bb05a7c34a358d0339d4c02bf3f1"}'></script>
 </body></html>

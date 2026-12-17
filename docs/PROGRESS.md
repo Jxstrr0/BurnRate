@@ -28,6 +28,11 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: one settings layout in every Longlight game | 1.7.4.0 | Done |
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
+| After 1.0: made in Canada | 1.7.6.2 | Done |
+
+## 1.7.6.2 — Made in Canada
+
+Kelbo, 17 December 2026: a made-in-Canada touch in every Longlight game. The title's studio foot now starts "A Longlight Interactive game, made in Canada" with a small maple leaf (an SVG in the text colour, the same leaf as longlight.games and the other games), then the credit line and the version.
 
 ## 1.7.6.1 — Shared visit counter moves to Hull Down's
 

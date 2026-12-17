@@ -122,6 +122,7 @@ p{margin:0 0 .7em}
 /* the studio's own logo files: the ivory one on night shift (never recoloured) */
 #title .studio .lg-night,:root[data-theme="dark"] #title .studio .lg-day{display:none}:root[data-theme="dark"] #title .studio .lg-night{display:block}
 #title .credit{font-size:.78rem;color:var(--muted);text-align:right}
+#title .credit .ll-leaf{width:1.05em;height:1.05em;fill:currentColor;vertical-align:-.16em;margin-left:.3em}
 #title .ver{font-family:var(--mono);font-size:.72rem}
 
 /* ---- the ?debug=1 bench (app/debug.js) ---- */

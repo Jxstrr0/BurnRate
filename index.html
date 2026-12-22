@@ -482,7 +482,7 @@ textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10
 @keyframes frPop{from{transform:scale(1.7);opacity:.2}}
 /* the pressure gauge fills towards the case's burst rating */
 .fr-gauges div{position:relative;overflow:hidden}
-.fr-gauges div::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--accent);transform:scaleX(var(--load,0));transform-origin:left}
+.fr-gauges div::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--pred);transform:scaleX(var(--load,0));transform-origin:left}
 .fr-gauges .warn{border-color:var(--warn)}.fr-gauges .warn::after{background:var(--warn)}
 .fr-gauges .crit{border-color:var(--crit);background:var(--critBg)}.fr-gauges .crit::after{background:var(--crit)}
 .fr-gauges .crit b,.fr-gauges .crit span{color:var(--crit)}
@@ -496,7 +496,8 @@ textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10
 .fr-stamp{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none}
 .fr-stamp[hidden]{display:none}
 .fr-stamp .stamp{background:var(--card);font-size:min(2rem,7.4vw);white-space:nowrap}
-.fr-stamp b{background:var(--card);color:var(--good);padding:4px 10px;border-radius:6px;font-size:1.05rem}
+.fr-stamp b{background:var(--card);color:var(--good);padding:4px 10px;border-radius:var(--r);font-size:1.35rem;font-weight:800}
+.fr-gauges b{font-size:1.4rem;font-weight:800}
 .fr-stamp.land .stamp{animation:frLand .22s ease-in}.fr-stamp.land b{animation:frPay .3s .2s ease-out backwards}
 @keyframes frLand{from{transform:rotate(-12deg) scale(2.6);opacity:0}}
 @keyframes frPay{from{transform:translateY(10px);opacity:0}}
@@ -5345,7 +5346,7 @@ const NAME_IDEAS=["Saltpan Propulsion","Two Stand Rocketry","Blockhouse Nine","S
 
 /* ---- the title ----
    The start screen in the layout every Longlight game shares (Kelbo, 8 December 2026; each game keeps its own look):
-   one big button (Continue, or New career on a first visit), this game's own extras in a grid (New career, the Daily
+   one big button (Continue, or Start on a first visit), this game's own extras in a grid (New career, the Daily
    Spec, the Sandbox, Free design), then the three every game has in the same order: Saves (a dot says how safe the save
    is, the same count as the Settings Saves card's badge), Settings and Help. The studio foot sits under them. */
 const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>`,
@@ -5354,7 +5355,7 @@ const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h1
 function renderTitle(){
   const c=S.career,n=mnPlaces(),safe=n>1?`safe in ${n} places`:"only on this phone";
   $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>`
-    :`<button type="button" class="btn pri big" id="tNew"><span>New career</span><small>Two engineers, a van and a leased stand</small></button>`)+
+    :`<button type="button" class="btn pri big" id="tNew"><span>Start</span><small>There is a motor on your stand. Fire it.</small></button>`)+
     `<div class="tx">${c?`<button type="button" class="btn" id="tNew"><span>New career</span><small>Asks before it replaces yours</small></button>`:""}${dailyTitleBtn()}${c?sandboxTitleBtn():""}<button type="button" class="btn" id="tFree"><span>Free design</span><small>Any motor, no client</small></button></div>
     <nav class="tshared" aria-label="Saves, settings and help">
       <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>
@@ -6268,7 +6269,7 @@ function firstFrame(now){
 function firstReport(){
   if(!FIRST.on)return;const L=GAME.last,fl=L.f.failure;
   if(L.out&&L.out.done){guide("rpBody",`The real motor (red) followed your prediction (blue), and the club paid ${fmtCr(L.out.paid)}. That's the job: predict, fire, read, fix.`,FIRST.named?"To the work orders":"Name your startup",firstEnd);return;}
-  guide("rpBody",fl&&fl.key==="cato"?`The case burst. Pressure reached ${(fl.p/1e6).toFixed(1)} MPa and this tube splits at ${(L.f.limits.pBurst/1e6).toFixed(1)}. Let some pressure out and fire again.`
+  guide("rpBody",fl&&fl.key==="cato"?`The case burst. Pressure reached ${(fl.p/1e6).toFixed(2)} MPa and this tube splits at ${(L.f.limits.pBurst/1e6).toFixed(2)}. Let some pressure out and fire again.`
     :"Not this one. The report says what it missed. Change the throat and fire again.","Fix it",firstFix);}
 /* the bench with one control on it */
 function firstFix(){FIRST.step="fix";DZ.view="curves";document.body.classList.add("first-fix");openDesigner();goToField(FIRST_FIELD);firstBench();}

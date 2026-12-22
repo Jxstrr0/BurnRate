@@ -37,7 +37,7 @@ function firstFrame(now){
 function firstReport(){
   if(!FIRST.on)return;const L=GAME.last,fl=L.f.failure;
   if(L.out&&L.out.done){guide("rpBody",`The real motor (red) followed your prediction (blue), and the club paid ${fmtCr(L.out.paid)}. That's the job: predict, fire, read, fix.`,FIRST.named?"To the work orders":"Name your startup",firstEnd);return;}
-  guide("rpBody",fl&&fl.key==="cato"?`The case burst. Pressure reached ${(fl.p/1e6).toFixed(1)} MPa and this tube splits at ${(L.f.limits.pBurst/1e6).toFixed(1)}. Let some pressure out and fire again.`
+  guide("rpBody",fl&&fl.key==="cato"?`The case burst. Pressure reached ${(fl.p/1e6).toFixed(2)} MPa and this tube splits at ${(L.f.limits.pBurst/1e6).toFixed(2)}. Let some pressure out and fire again.`
     :"Not this one. The report says what it missed. Change the throat and fire again.","Fix it",firstFix);}
 /* the bench with one control on it */
 function firstFix(){FIRST.step="fix";DZ.view="curves";document.body.classList.add("first-fix");openDesigner();goToField(FIRST_FIELD);firstBench();}

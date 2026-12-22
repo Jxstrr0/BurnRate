@@ -8,7 +8,7 @@ const NAME_IDEAS=["Saltpan Propulsion","Two Stand Rocketry","Blockhouse Nine","S
 
 /* ---- the title ----
    The start screen in the layout every Longlight game shares (Kelbo, 8 December 2026; each game keeps its own look):
-   one big button (Continue, or New career on a first visit), this game's own extras in a grid (New career, the Daily
+   one big button (Continue, or Start on a first visit), this game's own extras in a grid (New career, the Daily
    Spec, the Sandbox, Free design), then the three every game has in the same order: Saves (a dot says how safe the save
    is, the same count as the Settings Saves card's badge), Settings and Help. The studio foot sits under them. */
 const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>`,
@@ -17,7 +17,7 @@ const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h1
 function renderTitle(){
   const c=S.career,n=mnPlaces(),safe=n>1?`safe in ${n} places`:"only on this phone";
   $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>`
-    :`<button type="button" class="btn pri big" id="tNew"><span>New career</span><small>Two engineers, a van and a leased stand</small></button>`)+
+    :`<button type="button" class="btn pri big" id="tNew"><span>Start</span><small>There is a motor on your stand. Fire it.</small></button>`)+
     `<div class="tx">${c?`<button type="button" class="btn" id="tNew"><span>New career</span><small>Asks before it replaces yours</small></button>`:""}${dailyTitleBtn()}${c?sandboxTitleBtn():""}<button type="button" class="btn" id="tFree"><span>Free design</span><small>Any motor, no client</small></button></div>
     <nav class="tshared" aria-label="Saves, settings and help">
       <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>

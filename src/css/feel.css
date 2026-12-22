@@ -5,7 +5,7 @@
 @keyframes frPop{from{transform:scale(1.7);opacity:.2}}
 /* the pressure gauge fills towards the case's burst rating */
 .fr-gauges div{position:relative;overflow:hidden}
-.fr-gauges div::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--accent);transform:scaleX(var(--load,0));transform-origin:left}
+.fr-gauges div::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--pred);transform:scaleX(var(--load,0));transform-origin:left}
 .fr-gauges .warn{border-color:var(--warn)}.fr-gauges .warn::after{background:var(--warn)}
 .fr-gauges .crit{border-color:var(--crit);background:var(--critBg)}.fr-gauges .crit::after{background:var(--crit)}
 .fr-gauges .crit b,.fr-gauges .crit span{color:var(--crit)}
@@ -19,7 +19,8 @@
 .fr-stamp{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none}
 .fr-stamp[hidden]{display:none}
 .fr-stamp .stamp{background:var(--card);font-size:min(2rem,7.4vw);white-space:nowrap}
-.fr-stamp b{background:var(--card);color:var(--good);padding:4px 10px;border-radius:6px;font-size:1.05rem}
+.fr-stamp b{background:var(--card);color:var(--good);padding:4px 10px;border-radius:var(--r);font-size:1.35rem;font-weight:800}
+.fr-gauges b{font-size:1.4rem;font-weight:800}
 .fr-stamp.land .stamp{animation:frLand .22s ease-in}.fr-stamp.land b{animation:frPay .3s .2s ease-out backwards}
 @keyframes frLand{from{transform:rotate(-12deg) scale(2.6);opacity:0}}
 @keyframes frPay{from{transform:translateY(10px);opacity:0}}

@@ -170,6 +170,9 @@ p{margin:0 0 .7em}
 /* a phone on its side: the picture on the left, the keys on the right */
 @media (orientation:landscape) and (max-height:479px){#title{flex-direction:row}#title .scene{min-height:0;border-bottom:0;border-right:5px solid var(--ink);background-position:60% 80%}#title .desk{flex:0 0 min(56%,430px);margin:0;padding-right:calc(20px + env(safe-area-inset-right,0px))}}
 
+/* a finger moving up or down on a slider scrolls the page (app/slider.js) */
+input[type=range]{touch-action:pan-y}
+
 /* ---- the ?debug=1 bench (app/debug.js) ---- */
 #debug{position:relative;min-height:100vh;min-height:100dvh;padding:calc(22px + var(--safeT)) 16px calc(24px + var(--safeB));max-width:720px;margin:0 auto;display:grid;gap:12px;align-content:start}
 #debug .stripe{position:absolute;left:0;right:0;top:0;height:8px}
@@ -3888,7 +3891,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.0.1";
+const VERSION="1.9.0.2";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4687,6 +4690,37 @@ function helpSheet(){
     <div class="row wrap"><button type="button" class="btn" id="helpCoach">Show the coach cards again</button></div>`);}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-hg]");if(b){glossSheet(b.dataset.hg);return;}
   if(e.target.closest("#sheet #helpCoach")){SETTINGS.seen={};SETTINGS.coach=true;saveSettings();closeSheet();toast("Coach cards will show again on your first job.");}});
+/* ===================== app/slider.js: a finger on a slider (1.9.0.2) =====================
+   A phone browser moves a slider the moment a finger lands on it, so scrolling the page from a slider used to change the
+   motor. Here every slider in the game waits to see what the finger does:
+     up or down   the page scrolls and the slider stays where it was
+     sideways     the slider follows the finger, as before
+     a tap        sets the slider when the finger lifts
+   The mouse and the keyboard never come through here. The browser is told the same thing by touch-action (style.css). */
+(()=>{
+  const SLOP=6;        // pixels a finger may wander and still be a tap
+  let g=null;          // this touch: the slider, where it began, the value before and the value the browser wants
+  const send=(el,type)=>el.dispatchEvent(new Event(type,{bubbles:true}));
+  const take=(t,...types)=>{t.what="drag";t.el.value=t.want;types.forEach(x=>send(t.el,x));};
+  /* the browser sends its own last "change" just after the finger lifts, so the touch is forgotten a moment later */
+  const done=t=>setTimeout(()=>{if(g!==t)return;g=null;
+    if(t.what==="drag"&&!t.kept&&t.el.isConnected)send(t.el,"change");});
+  document.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary)return;
+    g=e.pointerType==="touch"&&e.target.type==="range"?{el:e.target,x:e.clientX,y:e.clientY,was:e.target.value,want:e.target.value,what:"wait",kept:false}:null;},true);
+  document.addEventListener("pointermove",e=>{
+    if(!g||g.what!=="wait"||!e.isPrimary)return;
+    const dx=Math.abs(e.clientX-g.x),dy=Math.abs(e.clientY-g.y);if(Math.max(dx,dy)<SLOP)return;
+    if(dx>dy)take(g,"input");else g.what="scroll";},true);
+  document.addEventListener("pointerup",e=>{if(g&&e.isPrimary&&g.what==="wait"&&g.want!==g.was)take(g,"input");},true);
+  document.addEventListener("pointercancel",e=>{if(g&&e.isPrimary&&g.what==="wait")g.what="scroll";},true);   // the browser took the finger to scroll
+  for(const ev of["touchend","touchcancel"])document.addEventListener(ev,()=>{if(g)done(g);},true);
+  for(const ev of["input","change"])document.addEventListener(ev,e=>{
+    if(!g||e.target!==g.el)return;
+    if(g.what==="drag"){if(ev==="change")g.kept=true;return;}
+    if(ev==="input"&&g.what==="wait")g.want=g.el.value;
+    g.el.value=g.was;e.stopImmediatePropagation();},true);
+})();
 /* ===================== app/designer.js: the design bench (stage 2; plan sections 4, 6.8 and 9.2) =====================
    The player edits a motor and the predictor redraws as they drag. Top (sticky): the live view (predicted curves or the
    cross-section, swipe or tap to switch) with a burn scrubber, the key numbers and the warning flags. Below: the tabs

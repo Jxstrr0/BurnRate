@@ -55,6 +55,7 @@ app/save.js
 app/savecode.js
 app/cloud.js
 app/menu.js
+app/slider.js
 app/designer.js
 app/scatter.js
 app/game.js

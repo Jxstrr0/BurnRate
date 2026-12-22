@@ -29,10 +29,19 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: scrolling over a slider leaves the motor alone | 1.9.0.2 | Done |
 | After 1.0: small-phone tidy-up (tile numbers, tabs, chart lettering) | 1.9.0.1 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.0.2: Scrolling over a slider leaves the motor alone
+
+From the playtest of 22 December 2026. A phone browser moves a slider the moment a finger lands on it, so scrolling the
+bench from any slider also changed the motor. Now up or down scrolls and changes nothing, sideways moves the slider,
+and a tap sets it when the finger lifts (`src/app/slider.js`, one listener for every slider in the game). The mouse and
+the keyboard are as they were, and a mouse wheel never moved a slider. Tested in Chromium with real touch input; Safari
+on an iPhone handles sliders its own way and needs a check on a phone.
 
 ## 1.9.0.0 — How it plays
 

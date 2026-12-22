@@ -129,6 +129,9 @@ p{margin:0 0 .7em}
 /* a phone on its side: the picture on the left, the keys on the right */
 @media (orientation:landscape) and (max-height:479px){#title{flex-direction:row}#title .scene{min-height:0;border-bottom:0;border-right:5px solid var(--ink);background-position:60% 80%}#title .desk{flex:0 0 min(56%,430px);margin:0;padding-right:calc(20px + env(safe-area-inset-right,0px))}}
 
+/* a finger moving up or down on a slider scrolls the page (app/slider.js) */
+input[type=range]{touch-action:pan-y}
+
 /* ---- the ?debug=1 bench (app/debug.js) ---- */
 #debug{position:relative;min-height:100vh;min-height:100dvh;padding:calc(22px + var(--safeT)) 16px calc(24px + var(--safeB));max-width:720px;margin:0 auto;display:grid;gap:12px;align-content:start}
 #debug .stripe{position:absolute;left:0;right:0;top:0;height:8px}

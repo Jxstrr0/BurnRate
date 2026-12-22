@@ -157,6 +157,11 @@ jolt, burst gauge, heartbeat, ticks and stamp on the firing screen are `src/app/
 sound and touch only, never the sim, and still with reduced motion. Their styles and the sideways phone layout are
 `src/css/feel.css`. A new sound goes in `src/sound/synth.js`, made in code.
 
+## Sliders
+
+`src/app/slider.js` (1.9.0.2) holds every slider's `input` and `change` back until it knows what a finger is doing: up or
+down scrolls the page and changes nothing, sideways or a tap sets it. A new `input type="range"` is covered by itself.
+
 ## Anonymous play counts
 
 1.7.6.0 (Kelbo, 11 December 2026: see how people really play, the same way as Prairie Engine Works). `src/app/analytics.js`

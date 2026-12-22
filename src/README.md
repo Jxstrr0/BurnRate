@@ -55,6 +55,7 @@
 | `app/gloss.js` | `GLOSS`, the tap-to-explain glossary; any `data-g="key"` opens its entry |
 | `app/gfx.js` | graphics settings (`brn-settings` `gfx`), `gfxLoad` (fetches `lib/three.min.js`, `models/range.glb`, `models/kit.glb` and `models/hush.glb`, builds the 3D range), `gfxPlace` / `gfxStand` (the far places, `models/site.glb`, `stand1.glb`, `chamber.glb`, when first wanted) |
 | `app/menu.js` | the Settings sheet in the shared Longlight layout: the Saves card (`mnSaves`, its rows open `savesSheet(part)`), the folds Sound, Display, Game, Help and about, one open at a time, with their one-line summaries (`mnSum`) |
+| `app/slider.js` | a finger on a slider (1.9.0.2): up or down scrolls the page and leaves the value alone, sideways or a tap sets it; covers every `input type="range"` |
 | `app/designer.js` | the design bench: controls as data, live predict, flags, data sheet, jump-to-control, Undo and Reset (1.5.1), the 3D view of the motor on the bay bench (1.6, `dz3d*`); `showScreen` |
 | `app/scatter.js` | the bench's Scatter button: runs the virtual motors in chunks after the design settles, the band and the summary line (1.4) |
 | `app/game.js` | `GAME` (what's on the bench), taking a job, the bench's bottom bar, pre-fire checks, the slot sheet and bill, `startFiring` (fire, grade, settle, log), `replayFiring` |

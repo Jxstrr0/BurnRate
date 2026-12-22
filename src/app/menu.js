@@ -1,6 +1,6 @@
 /* ===================== app/menu.js: Settings in the shared Longlight menu layout (1.7.4.0) =====================
    Kelbo, 8 December 2026: one settings layout in every Longlight game, each keeping its own look. Burn Rate keeps its
-   concrete, stencils and cobalt; only the order is shared:
+   control desk of enamel and keys; only the order is shared:
    - a Saves card on top: On this phone, Backup code and Cloud backup, each with its state, and a badge that says how many
      places the game is kept ("Safe in N places", or "Only on this phone"). A row opens the Saves and backups sheet
      (savesSheet, app/career.js) at that part, with a "‹ Settings" button in the sheet's header to come back.

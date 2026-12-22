@@ -1,17 +1,18 @@
-<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#E6E3DC"><meta name="description" content="Burn Rate: design solid rocket motors at a leased Cold War test range, predict the curve, then fire it for real and find out why it didn't match. A Longlight Interactive game."><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Burn Rate"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#A9CDBE"><meta name="description" content="Burn Rate: design a rocket motor, light it on the test stand and find out if it holds. A Longlight Interactive game."><meta property="og:title" content="Burn Rate"><meta property="og:description" content="Design a rocket motor. Then light it."><meta property="og:type" content="website"><meta property="og:url" content="https://burnrate.longlight.games/"><meta property="og:image" content="https://burnrate.longlight.games/og.jpg?v=1"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A rocket motor firing on the test stand at night under the name Burn Rate"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Burn Rate"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Burn Rate</title>
-<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/saira-semi-condensed-latin-400-normal.woff2"><link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/martian-mono-latin-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/golos-text-latin-400-normal.woff2"><link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/sofia-sans-condensed-latin-900-normal.woff2">
 <style>
 /* fonts: all self-hosted (fonts/, SIL OFL; licences beside them). No font CDN. */
-@font-face{font-family:"Saira SC";src:url(fonts/saira-semi-condensed-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Saira SC";src:url(fonts/saira-semi-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Saira SC";src:url(fonts/saira-semi-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:"Saira Stencil";src:url(fonts/saira-stencil-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Martian Mono";src:url(fonts/martian-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
-@font-face{font-family:"Martian Mono";src:url(fonts/martian-mono-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
-@font-face{font-family:"Martian Mono";src:url(fonts/martian-mono-cyrillic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos";src:url(fonts/golos-text-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Golos";src:url(fonts/golos-text-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Golos";src:url(fonts/golos-text-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Golos";src:url(fonts/golos-text-cyrillic-400-normal.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos";src:url(fonts/golos-text-cyrillic-600-normal.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Sofia Cond";src:url(fonts/sofia-sans-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Sofia Cond";src:url(fonts/sofia-sans-condensed-latin-800-normal.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:"Sofia Cond";src:url(fonts/sofia-sans-condensed-latin-900-normal.woff2) format("woff2");font-weight:900;font-display:swap}
 :root{box-sizing:border-box}*,*::before,*::after{box-sizing:inherit}
-body{margin:0;background:#E6E3DC;color:#23262A;font:16px/1.4 "Saira SC",system-ui,sans-serif}
+body{margin:0;background:#A9CDBE;color:#14231D;font:16px/1.4 "Golos",system-ui,sans-serif}
 [hidden]{display:none!important}
 /* the loading splash (pattern from PEW / Scrapline): the studio logo and a bar, removed once start() has run */
 #boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;background:#FAF9F5;transition:opacity .35s ease}

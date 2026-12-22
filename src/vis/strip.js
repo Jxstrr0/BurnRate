@@ -17,14 +17,14 @@ function strip(cv,o){
   let pTop=pPk*1.3;if(o.pLine>0&&o.pLine<pTop*1.7)pTop=Math.max(pTop,o.pLine*1.08);
   const pMax=nice(pTop/1e6),fMax=nice(fPk*1.3||1);
   const panels=[{y0:T,h:hP,max:pMax,unit:"MPa",col:k.pred,get:(s,i)=>s.p[i]/1e6},{y0:T+hP+gap,h:hF,max:fMax,unit:"thrust N",col:k.ink,get:(s,i)=>s.f[i]}];
-  c.font=`10px ${k.mono}`;c.lineWidth=1;
+  c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;
   for(const pn of panels){
     const Y=v=>pn.y0+pn.h-pn.h*v/pn.max;
     c.textBaseline="middle";
     const nd=divs(pn.max,pn.h<=90);
     for(let i=0;i<=nd;i++){const v=pn.max*i/nd,y=Math.round(Y(v))+.5;c.strokeStyle=k.line;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();
       c.fillStyle=k.muted;c.textAlign="right";c.fillText(fmtAxis(v,pn.max),L-5,y);}
-    c.font=`600 10px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText(pn.unit,L+4,pn.y0+10);c.font=`10px ${k.mono}`;
+    c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText(pn.unit,L+4,pn.y0+10);c.font=`600 12.5px ${k.mono}`;
     pn.Y=Y;}
   /* the case's burst rating on the pressure panel */
   if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();
@@ -34,7 +34,7 @@ function strip(cv,o){
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
   /* events and the failure mark */
   const vline=(t,col,label,dash)=>{const x=Math.round(X(t))+.5;c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.restore();
-    if(label){c.fillStyle=col;c.font=`600 10px ${k.mono}`;c.textAlign=x>L+w*0.7?"right":"left";c.textBaseline="alphabetic";c.fillText(label,x+(x>L+w*0.7?-4:4),T+hP+gap-4);c.font=`10px ${k.mono}`;}};
+    if(label){c.fillStyle=col;c.font=`800 12.5px ${k.mono}`;c.textAlign=x>L+w*0.7?"right":"left";c.textBaseline="alphabetic";c.fillText(label,x+(x>L+w*0.7?-4:4),T+hP+gap-4);c.font=`600 12.5px ${k.mono}`;}};
   const upto=o.upto==null?Infinity:o.upto;
   for(const e of o.events||[])if(e.t<=upto)vline(e.t,k.warn,e.label,[2,3]);
   if(o.mark&&o.mark.t<=upto)vline(o.mark.t,k.stencil,o.mark.label,[]);

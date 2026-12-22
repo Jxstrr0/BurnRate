@@ -54,7 +54,7 @@ function drawGo(){
   else if(c)checks=`<span class="ck no">Can't be built</span>`;
   else checks=`<span class="ck">Free design, no client</span>`;
   $("dzGo").innerHTML=`<div class="go-l"><button type="button" class="temp mono" id="dzTemp"${locked?" disabled":""} aria-label="Predict at ${tl}${locked?" (this contract fires then)":", tap to change"}">${esc(tl)}${locked?"":" ▾"}</button>${c?`<button type="button" class="cks" id="dzCks" aria-label="The job's spec: tap to open">${checks}</button>`:`<div class="cks">${checks}</div>`}</div>
-    <button type="button" class="btn pri" id="dzFire">${c?c.flight?"To the rail":"To the stand":"Test fire"} ›</button>`;
+    <button type="button" class="btn pri" id="dzFire">${FIRST.on?"Fire it":c?c.flight?"To the rail":"To the stand":"Test fire"} ›</button>`;
   $("dzJob").hidden=!c;
   $("dzSite").textContent=c?(c.daily?`Daily Spec No. ${c.no} · `:isSandbox()?"Sandbox · ":"")+c.title:"Stand 3 · Design bench";}
 /* this phone's personal best on a job, across every career (app/save.js): "Best A · 2 firings", or "" */
@@ -91,7 +91,7 @@ function stepHut(dir){const H=BURN_SIM.HUT;S.hutT=Math.max(H.min,Math.min(H.max,
 
 /* ---- to the stand: pre-fire checks, then the slot ---- */
 function toStand(){
-  const r=DZ.res;if(!r)return;
+  const r=DZ.res;if(!r||firstFire())return;
   const fixList=list=>list.map(e=>{const c=ctlSpec(e.field);return`<li><p>${esc(e.text)}</p>${c?`<button type="button" class="btn sm" data-fix="${e.field}">Go to ${esc(c.label.toLowerCase())}</button>`:""}</li>`;}).join("");
   if(!r.ok){openSheet("Not buildable",`<p>This motor can't be built yet.</p><ul class="fixes">${fixList(r.errors)}</ul>`);return;}
   if(isDaily()){const kc=BURN_SIM.kitCheck(GAME.contract.kit,DZ.d);if(kc.length){openSheet("Not in today's kit",`<ul class="fixes">${fixList(kc)}</ul>`);return;}}

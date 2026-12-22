@@ -144,10 +144,18 @@ the copy here; the master is `.github/LONGLIGHT-STUDIO.md` in `Jxstrr0/Kelbo.Web
 ## Start screen
 
 One layout in every Longlight game, each keeping its own look (1.7.5.0, Kelbo, 8 December 2026): one big button (Continue,
-or New career on a first visit), this game's own extras in a two-column grid (New career, Daily Spec, Sandbox, Free
+or Start on a first visit), this game's own extras in a two-column grid (New career, Daily Spec, Sandbox, Free
 design), then the row every game shares, **Saves** (a dot for how safe the save is, the Settings Saves card's count),
 **Settings** and **Help** (`helpSheet`, `src/app/menu.js`), in that order, and the studio foot. `renderTitle` in
 `src/app/career.js`. Keep new title buttons in the extras grid, never in the shared row.
+
+## First firing and feel (1.9.0.0, Kelbo, 22 December 2026)
+
+A phone's first career opens on the coached first firing (`src/app/first.js`): the real first job, no slot sheet, one
+control on the bench, the startup named after the first pass. Once a phone (`SETTINGS.seen.first` in `brn-settings`). The
+jolt, burst gauge, heartbeat, ticks and stamp on the firing screen are `src/app/feel.js`, every number in `FEEL`: looks,
+sound and touch only, never the sim, and still with reduced motion. Their styles and the sideways phone layout are
+`src/css/feel.css`. A new sound goes in `src/sound/synth.js`, made in code.
 
 ## Anonymous play counts
 

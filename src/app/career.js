@@ -8,7 +8,7 @@ const NAME_IDEAS=["Saltpan Propulsion","Two Stand Rocketry","Blockhouse Nine","S
 
 /* ---- the title ----
    The start screen in the layout every Longlight game shares (Kelbo, 8 December 2026; each game keeps its own look):
-   one big button (Continue, or New career on a first visit), this game's own extras in a grid (New career, the Daily
+   one big button (Continue, or Start on a first visit), this game's own extras in a grid (New career, the Daily
    Spec, the Sandbox, Free design), then the three every game has in the same order: Saves (a dot says how safe the save
    is, the same count as the Settings Saves card's badge), Settings and Help. The studio foot sits under them. */
 const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v11H4z M5 8l2-3h10l2 3 M10 12h4"/></svg>`,
@@ -17,7 +17,7 @@ const T_ICON={saves:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h1
 function renderTitle(){
   const c=S.career,n=mnPlaces(),safe=n>1?`safe in ${n} places`:"only on this phone";
   $("tActions").innerHTML=(c?`<button type="button" class="btn pri big" id="tCont"><span>Continue</span><small>${esc(c.name)} · day ${c.day} · ${fmtCr(c.money)}</small></button>`
-    :`<button type="button" class="btn pri big" id="tNew"><span>New career</span><small>Two engineers, a van and a leased stand</small></button>`)+
+    :`<button type="button" class="btn pri big" id="tNew"><span>Start</span><small>There is a motor on your stand. Fire it.</small></button>`)+
     `<div class="tx">${c?`<button type="button" class="btn" id="tNew"><span>New career</span><small>Asks before it replaces yours</small></button>`:""}${dailyTitleBtn()}${c?sandboxTitleBtn():""}<button type="button" class="btn" id="tFree"><span>Free design</span><small>Any motor, no client</small></button></div>
     <nav class="tshared" aria-label="Saves, settings and help">
       <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>
@@ -27,13 +27,18 @@ function renderTitle(){
 function initTitle(){
   $("tActions").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="tCont"){GAME.mode="career";openBoard();}
-    else if(b.id==="tNew")newCareerSheet();
+    else if(b.id==="tNew"){if(!S.career&&firstWanted()){signCareer(NAME_IDEAS[Math.floor(Math.random()*NAME_IDEAS.length)]);firstStart();}else newCareerSheet();}
     else if(b.id==="tFree")freeDesign();
     else if(b.id==="tDaily")openDaily();
     else if(b.id==="tSbx")sandboxSheet();
     else if(b.id==="tSaves")savesSheet();
     else if(b.id==="tSet")settingsSheet();
     else if(b.id==="tHelp")helpSheet();});}
+const cleanName=s=>s.replace(/[\u0000-\u001f<>]/g,"").trim();
+function signCareer(name){
+  const seed=Date.now().toString(36)+Math.floor(Math.random()*1e9).toString(36);   // the career's dice: a fresh seed per career
+  S.career=BURN_SIM.newCareer(seed,name);S.career.designs={};save(true);GAME.mode="career";}
+/* a phone's very first career skips this sheet: app/first.js starts at the stand and asks for the name after the first pass */
 function newCareerSheet(){
   const has=!!S.career,idea=NAME_IDEAS[Math.floor(Math.random()*NAME_IDEAS.length)];
   openSheet("New career",`<p>Two engineers, a van, a laptop and a lease on Stand 3 at Aqsor Range, the old state programme's Site 41 on the salt flat of the Altyn Steppe Republic.</p>
@@ -42,10 +47,8 @@ function newCareerSheet(){
     ${has?`<p class="sev warn"><b>This replaces the career on this phone</b> (${esc(S.career.name)}, day ${S.career.day}). Put it in a save slot first if you want to keep it.</p>`:""}
     <button type="button" class="btn pri big wide" id="ncGo">Sign the lease</button>`);
   $("ncGo").addEventListener("click",()=>{
-    const name=$("ncName").value.replace(/[\u0000-\u001f<>]/g,"").trim()||idea;
-    const seed=Date.now().toString(36)+Math.floor(Math.random()*1e9).toString(36);   // the career's dice: a fresh seed per career
-    S.career=BURN_SIM.newCareer(seed,name);S.career.designs={};save(true);
-    closeSheet();GAME.mode="career";renderTitle();openBoard();toast(`${name} signs the lease on Stand 3.`);});}
+    const name=cleanName($("ncName").value)||idea;signCareer(name);
+    closeSheet();renderTitle();if(firstWanted()){firstStart(true);return;}openBoard();toast(`${name} signs the lease on Stand 3.`);});}
 
 /* ---- the board ---- */
 function openBoard(){GAME.contract=null;renderBoard();showScreen("board");coachBoard();}
@@ -129,7 +132,7 @@ function facilitiesSheet(){
       return`<article class="card fac"><h3>${esc(f.name)}</h3><p>${esc(f.note)}</p><p class="hint mono">${fmtCr(f.cost)} · needs reputation ${f.need}</p>
         ${own?`<span class="stamp pass">Yours</span>`:`<button type="button" class="btn" data-buy="${id}"${why?" disabled":""}>Buy</button>${why?` <span class="hint">${esc(why)}</span>`:""}`}</article>`;}).join(""));}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-buy]");if(!b)return;const car=S.career,id=b.dataset.buy;
-  const err=BURN_SIM.buy(car,id);if(err){toast(err);return;}save(true);closeSheet();renderBoard();
+  const err=BURN_SIM.buy(car,id);if(err){toast(err);return;}save(true);BURN_SOUND.stamp();BURN_SOUND.win("A");BURN_SOUND.buzz("stamp");closeSheet();renderBoard();
   const g=BURN_SIM.FACILITIES[id].give;
   toast(g.stand?`${BURN_SIM.STANDS[g.stand].name} is yours${g.tier?`: tier ${g.tier} parts and work are open.`:`: its work is open on the board.`}`
     :g.hut?"The climate plant is yours: pick Climate as the firing slot and set the temperature."

@@ -31,6 +31,27 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
+| After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.0.0 — How it plays
+
+Fire a motor in your first ten seconds, and feel it when one lets go.
+
+Kelbo, 22 December 2026: the same full pass the other games got; this half is how it plays. No sim, balance, price or
+save change, and no new storage key.
+
+- **First firing** (`src/app/first.js`): a new phone's first career opens at the stand with the club's old motor bolted
+  down and one button, Fire. It bursts, the report says why, the bench shows only the throat, the second motor passes and
+  pays, then the startup gets its name. It is the real first job, with the real dice and money. Once a phone
+  (`SETTINGS.seen.first`), with Skip throughout. The old seven coach cards are down to two.
+- **Big moments** (`src/app/feel.js`, numbers in `FEEL`): the view jolts at ignition and at a burst and trembles with
+  thrust; the pressure gauge reads as a share of the burst rating, with a heartbeat past 70%; after the burn each line of
+  the client's spec gets its tick or cross, then the stamp lands with the pay. New sounds are made in code. Reduced
+  motion gets the result with no jolt and no wait.
+- **Pace:** Ruslan arms the stand once a job each visit, then the count starts at once.
+- **Phone:** the main buttons stay at the foot of the stand and the report; hold a slider's - or + to keep moving; a phone
+  on its side gets the motor and the controls side by side (the controls couldn't be reached before).
+- The burst stamp reads "Burst" (was "CATO", which stays in the glossary).
 
 ## 1.7.6.3 — No blue in the night burst's smoke
 

@@ -14,6 +14,7 @@ const DRAG_STEPS=110;
 const VIEW_H=w=>Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
 const DZ={d:null,tab:"grain",view:"curves",scrub:0.5,res:null,fl:null,raf:0,fast:null,inited:false,tGrain:20,predSlot:"ref",geom:null,insp:false,inspT:0,
   hist:[],histKey:null,dragSnap:null};
+const HOLD_MS=380,HOLD_STEP=60;   // holding a slider's - or + button
 const INSP_HOLD=2500;   // ms the chart's readout stays up after the finger lifts
 const TABS=[["grain","Grain"],["nozzle","Nozzle"],["case","Case"],["igniter","Igniter"]];
 const tabsNow=()=>isFlight()?TABS.concat([["airframe","Rocket"]]):TABS;
@@ -193,7 +194,7 @@ function drawAll(){
     $("dzFlags").innerHTML=r.errors.map(e=>`<button type="button" class="flag crit" data-fix="${e.field}">${esc(e.text)}</button>`).join("");
     const cv=$("dzCv"),{c,W,H}=BURN_VIS.fit(cv,VIEW_H);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--muted");
     c.font="14px "+getComputedStyle(document.documentElement).getPropertyValue("--ui");c.textAlign="center";c.fillText("This motor can't be built yet.",W/2,H/2);
-    $("dzScrubV").textContent="";markErrors();drawGo();return;}
+    $("dzScrubV").textContent="";markErrors();drawGo();firstBench();return;}
   const s=r.sum,m=r.motor;
   $("dzDes").textContent=s.designation;
   const sfCls=s.sf<1?"crit":s.sf<BURN_SIM.TUNING.sfWarn?"warn":"good";
@@ -206,7 +207,7 @@ function drawAll(){
     s.warnings.map((w,i)=>`<button type="button" class="flag ${w.sev}" data-warn="${i}">${esc(FLAG_SHORT[w.key]||w.key)}</button>`).join("")+
     fc.warn.map((w,i)=>`<button type="button" class="flag warn" data-fwarn="${i}">${esc(w.short)}</button>`).join("")
     :`<span class="flag ok">No warnings</span>`;
-  drawView();markErrors();drawGo();drawRocket();
+  drawView();markErrors();drawGo();drawRocket();firstBench();
 }
 function drawView(){
   const r=DZ.res;if(!r||!r.ok){dz3dOff();return;}
@@ -281,7 +282,8 @@ function goToField(f){
   DZ.tab=TAB_OF(f);renderPanel();
   const el=document.querySelector(`#dzPanel [data-field="${f}"]`);if(!el)return;
   /* scroll so the control sits just under the sticky top, not hidden behind it */
-  const top=el.getBoundingClientRect().top+scrollY-document.querySelector(".dz-stick").offsetHeight-14;
+  const st=$("dzStick"),beside=st.getBoundingClientRect().right<=el.getBoundingClientRect().left;   // sideways, the motor sits beside the controls
+  const top=el.getBoundingClientRect().top+scrollY-(beside?0:st.offsetHeight)-14;
   window.scrollTo({top:Math.max(0,top),behavior:reduced()?"auto":"smooth"});
   el.classList.remove("ring");void el.offsetWidth;el.classList.add("ring");
   const t=el.querySelector("input,button:not(.gl)");if(t)setTimeout(()=>t.focus({preventScroll:true}),reduced()?0:350);}
@@ -318,6 +320,16 @@ function initDesigner(){
     else if(b.dataset.step){const c=ctlSpec(b.dataset.step),v=getF(DZ.d,c.f)+(+b.dataset.by);if(v>=c.min&&v<=c.max){change(c.f,v,false);renderPanel();}}
     else if(b.dataset.nudge){const c=ctlSpec(b.dataset.nudge),v=Math.max(c.min,Math.min(c.max,+(getF(DZ.d,c.f)+c.step*(+b.dataset.by)).toFixed(2)));change(c.f,v,false);renderPanel();
       const n=document.querySelector(`[data-nudge="${c.f}"][data-by="${b.dataset.by}"]`);if(n)n.focus({preventScroll:true});}});
+  /* hold - or + to keep moving: after HOLD_MS the value runs a step every HOLD_STEP ms, one undo step in all (1.9) */
+  let hold=null;
+  const holdEnd=()=>{if(!hold)return;clearTimeout(hold.id);const h=hold;hold=null;if(h.n){change(h.c.f,getF(DZ.d,h.c.f),false);renderPanel();}};
+  P.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-nudge]");if(!b||e.button)return;holdEnd();
+    const h=hold={c:ctlSpec(b.dataset.nudge),by:+b.dataset.by,n:0,id:0},inp=b.parentNode.querySelector("input");
+    const step=()=>{if(hold!==h)return;const was=getF(DZ.d,h.c.f),v=Math.max(h.c.min,Math.min(h.c.max,+(was+h.c.step*h.by).toFixed(2)));
+      if(v!==was){h.n++;change(h.c.f,v,true);inp.value=getF(DZ.d,h.c.f);refreshReadouts();}h.id=setTimeout(step,HOLD_STEP);};
+    h.id=setTimeout(step,HOLD_MS);});
+  for(const ev of["pointerup","pointercancel"])document.addEventListener(ev,holdEnd);
+  P.addEventListener("contextmenu",e=>{if(e.target.closest("[data-nudge]"))e.preventDefault();});   // a long press is not a right-click here
   $("dzFlags").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.fix)goToField(b.dataset.fix);else if(b.dataset.warn!=null)warnSheet(DZ.res.sum.warnings[+b.dataset.warn]);
     else if(b.dataset.fwarn!=null){const w=flightChecks().warn[+b.dataset.fwarn];if(w)warnSheet(Object.assign({sev:"warn",gloss:w.g},w));}});
@@ -357,7 +369,8 @@ const curScreen=()=>SCREENS.find(s=>!$(s).hidden)||"title";
 function parentScreen(id){return id==="board"?"title":id==="logbook"?"board":id==="design"?(inCareer()?"board":"title"):
   id==="report"?(GAME.last&&GAME.last.replay?"logbook":"design"):id==="fire"?"fire":"title";}
 function showScreen(id){
-  coachOff();if(id!=="fire"&&id!=="report")BURN_SOUND.voice.stop();   // Ruslan stops talking when you leave the stand and the report
+  coachOff();if(id==="board"||id==="title")firstOff();
+  if(id!=="fire"&&id!=="report")BURN_SOUND.voice.stop();   // Ruslan stops talking when you leave the stand and the report
   if(id!=="design")dz3dOff();   // the 3D bench view gives the canvas back
   const was=SCREENS.find(s=>!$(s).hidden);
   for(const s of SCREENS)$(s).hidden=s!==id;

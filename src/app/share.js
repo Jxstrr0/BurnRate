@@ -37,9 +37,9 @@ async function drawShareCard(L){
   /* the header: where, what, which report; the stamp on the right */
   const L0=X0+P,R0=X0+W-P;
   const where=f.flight?"Launch rail":BURN_SIM.STANDS[c.stand].name;
-  text(`AQSOR RANGE · SITE 41 · ${where.toUpperCase()}`,L0,Y0+38,`9px ${mono}`,k.muted);
+  text(`AQSOR RANGE · SITE 41 · ${where.toUpperCase()}`,L0,Y0+38,`12.2px ${mono}`,k.muted);
   text("Motor data sheet",L0,Y0+68,`26px ${sign}`,k.ink);
-  text(`${f.flight?"Flight":"Range"} report No. ${I.no} · ${BURN_SIM.SLOTS[L.slot].name.toLowerCase()} · ${degC(I.tG)} grain`,L0,Y0+86,`9px ${mono}`,k.muted);
+  text(`${f.flight?"Flight":"Range"} report No. ${I.no} · ${BURN_SIM.SLOTS[L.slot].name.toLowerCase()} · ${degC(I.tG)} grain`,L0,Y0+86,`12.2px ${mono}`,k.muted);
   /* the stamp, shrunk to fit beside the title (a lot's is longer) */
   const st=I.stamp.toUpperCase();x.font=`20px ${sign}`;const fs=Math.min(20,20*150/x.measureText(st).width);x.font=`${fs.toFixed(1)}px ${sign}`;const sw=x.measureText(st).width+22;
   x.save();x.translate(R0-sw/2-6,Y0+56);x.rotate(-4*Math.PI/180);
@@ -74,23 +74,23 @@ async function drawShareCard(L){
   const colW=(R0-L0)/3;
   nums.forEach(([lab,v,p,u],i)=>{const nx=L0+(i%3)*colW,ny=numsTop+20+Math.floor(i/3)*52;
     text(lab,nx,ny,`10px ${ui}`,k.muted);
-    text(v,nx,ny+22,`600 19px ${mono}`,k.ink);text(u,nx+x.measureText(v).width+4,ny+22,`10px ${mono}`,k.muted);
-    if(p!=null)text(`pred ${p}`,nx,ny+35,`9px ${mono}`,k.pred);});
+    text(v,nx,ny+22,`600 19px ${mono}`,k.ink);text(u,nx+x.measureText(v).width+4,ny+22,`13px ${mono}`,k.muted);
+    if(p!=null)text(`pred ${p}`,nx,ny+35,`12.2px ${mono}`,k.pred);});
   /* the client's spec, two to a row: the band and what the motor did */
   rule(specTop);
-  text(LT?`THE CLIENT'S SPEC · LOT OF ${LT.fires.length}, ${LT.fires.length-LT.gl.fails} PASSED`:"THE CLIENT'S SPEC",L0,specTop+18,`600 9px ${mono}`,k.muted);
+  text(LT?`THE CLIENT'S SPEC · LOT OF ${LT.fires.length}, ${LT.fires.length-LT.gl.fails} PASSED`:"THE CLIENT'S SPEC",L0,specTop+18,`600 12.2px ${mono}`,k.muted);
   const half=(R0-L0)/2;
   checks.forEach((ck,i)=>{const sx=L0+(i%2)*half,sy=specTop+38+Math.floor(i/2)*18,right=sx+half-(i%2?0:14);
-    text(ck.ok?"✓":"✗",sx,sy,`600 11px ${mono}`,ck.ok?good:k.stencil);
+    text(ck.ok?"✓":"✗",sx,sy,`600 13px ${mono}`,ck.ok?good:k.stencil);
     text(ck.info.name,sx+15,sy,`11px ${ui}`,k.ink);const nw=x.measureText(ck.info.name).width;
-    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`9px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
-    text(r,right,sy,`9px ${mono}`,k.muted,"right");});
+    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
+    text(r,right,sy,`12.2px ${mono}`,k.muted,"right");});
   /* the RSO signs it; the game's name and address at the foot */
   q.forEach((t,i)=>text(t,L0,yQ-(q.length-1-i)*15,`12px ${ui}`,k.ink));
   text("R. Abenov, RSO",R0,yQ,`600 11px ${ui}`,stateD,"right");
   rule(Y0+H-40);
   text("BURN RATE",L0,Y0+H-16,`18px ${sign}`,k.ink);
-  text("burnrate.longlight.games",R0,Y0+H-17,`10px ${mono}`,k.muted,"right");
+  text("burnrate.longlight.games",R0,Y0+H-17,`13px ${mono}`,k.muted,"right");
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
   return{blob,name:`burnrate-${ms.designation}-${I.no}.png`.replace(/[^\w.-]+/g,"-")};}
 /* the sheet: the picture, Share (when the phone can share files) and Save picture */

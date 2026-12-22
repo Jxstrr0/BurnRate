@@ -24,7 +24,7 @@ function curves(cv,run,o){
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-6);
   /* reference lines: case yield (stencil red, dashed) and the grade's stable minimum (dotted) */
   const ref=(p,col,dash,label)=>{if(!(p>0)||p/1e6>pMax*1.02)return;const y=Yp(p);c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;
-    c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();c.fillStyle=col;c.textAlign="right";c.fillText(label,L+w-4,y-4);};
+    c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();tags.push([label,y-4,col]);},tags=[];
   ref(o.pYield,k.stencil,[6,4],"case yield");ref(o.pMin,k.warn,[2,3],"stable minimum");
   /* the scatter band (behind the traces), clipped to the plot, and the failed motors' crosses */
   if(o.band){const B=o.band,nb=B.t.length,area=(lo,hi,Y,col,al)=>{c.save();c.beginPath();c.rect(L,T,w,h);c.clip();c.globalAlpha=al;c.fillStyle=col;c.beginPath();
@@ -35,6 +35,7 @@ function curves(cv,run,o){
   const line=(arr,Y,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
     let lx=-9;for(let i=0;i<n;i++){const x=X(run.t[i]);if(i&&i<n-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
   line(run.f,Yf,k.ink,1.5);line(run.p,Yp,k.pred,2.5);
+  for(const[label,y,col]of tags)rimText(c,k,label,L+w-4,y,col);
   if(o.cursor!=null){const i=at(run,o.cursor),x=X(run.t[i]);c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+h);c.stroke();c.setLineDash([]);
     for(const[y,col]of[[Yf(run.f[i]),k.ink],[Yp(run.p[i]),k.pred]]){c.fillStyle=k.card;c.beginPath();c.arc(x,y,4.5,0,7);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();}
     if(o.readout)readoutBox(c,k,o.readout,x,L,T,w,h,o.port);}

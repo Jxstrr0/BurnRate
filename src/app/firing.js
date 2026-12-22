@@ -13,6 +13,8 @@
    Ruslan's voice (1.3, Settings: English, Russian or off): once his range calls are loaded the countdown opens with
    "Stand is armed. Range is clear." and he calls three, two, one, fire over the tannoy in place of the beeps; a hold
    during the countdown gets "Hold, hold, hold" and "Countdown held", and the end of a run "Range is safe".
+   He arms the stand once a job each visit; after that the count starts at once (1.9). How the big moments feel (the jolt,
+   the burst gauge, the checks and the stamp after the burn) is app/feel.js, called from here once a frame.
    Each call starts a beat early (VOICE_BEAT) so its stressed vowel lands as the number shows, in either language. */
 const FR={raf:0,t0:0,phase:"idle",sp:1,count:0,tEnd:0,fPk:1,tFly:0,spC:1,d3:false,rp0:0,rp1:0,replayed:false,pre:0,vc:false};
 const SND={c:0,armed:false,lit:false,boom:false,out:false,saved:false};   // which sounds this run has made (c: countdown calls made)
@@ -34,7 +36,8 @@ const voicePrep=()=>{if(SETTINGS.sound&&SETTINGS.voice!=="off")BURN_SOUND.voice.
 /* AFTER in sim seconds at the speed the end of the run plays (real time, or a launch's sped-up coast) */
 const frAfter=()=>AFTER*(FR.tFly?FR.spC:1);
 const FAIL_LABEL={cato:"burst",eject:"nozzle out",burnthrough:"burn-through"};
-function openFiring(){
+/* dress the stand for GAME.last: labels, gauges, the spec, the 2D or 3D view. app/first.js uses it too, before Fire */
+function setupFiring(){
   const L=GAME.last,f=L.f,sl=BURN_SIM.SLOTS[L.slot],tG=L.tGrain??sl.tGrain;
   showScreen("fire");
   const fly=f.flight||null;
@@ -45,7 +48,7 @@ function openFiring(){
   const n=f.log.t.length;FR.tEnd=f.log.t[n-1];
   FR.tFly=fly?Math.max(FR.tEnd,fly.lost?fly.tLost:fly.tApo):0;FR.spC=fly?Math.max(1,(FR.tFly-FR.tEnd)/COAST_S):1;
   FR.fPk=Math.max(1,...f.plog.f);FR.pPk=1;for(const p of f.log.p)if(p>FR.pPk)FR.pPk=p;
-  Object.assign(SND,{c:0,armed:false,lit:false,boom:false,out:false,saved:false});BURN_SOUND.stop();BURN_SOUND.chirp(false);
+  Object.assign(SND,{c:0,armed:false,lit:false,boom:false,out:false,saved:false});BURN_SOUND.stop();flSpec(L);$("frFire").hidden=true;
   const dur=Math.max(2,Math.min(7,FR.tEnd));FR.sp=FR.tEnd/dur;
   $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
   $("frNext").hidden=true;$("frAbort").hidden=false;$("frAbort").disabled=false;$("frReplay").hidden=true;$("frPlume").hidden=true;$("frSlow").hidden=true;
@@ -54,10 +57,13 @@ function openFiring(){
   $("frStand3").hidden=!FR.d3;$("frStand").hidden=FR.d3;
   if(FR.d3)setup3d(L);
   const fl=f.failure;FR.replayed=false;FR.rp0=fl&&fl.destructive?Math.max(0,fl.t-REPLAY_PRE):-1;FR.rp1=fl&&fl.destructive?fl.t+REPLAY_POST:-1;
+}
+function openFiring(){
+  const L=GAME.last;setupFiring();BURN_SOUND.chirp(false);
   FR.phase=reduced()?"burn":"count";FR.t0=performance.now();
   /* he calls the countdown only if every call is already decoded (otherwise it all beeps, never half and half), and
      his sign-off for the report is fetched now so it starts the moment the report opens */
-  voicePrep();FR.vc=FR.phase==="count"&&["armed",...COUNT_CALLS].every(BURN_SOUND.voice.ready);FR.pre=FR.vc?ARMED_S:0;
+  voicePrep();FR.vc=FR.phase==="count"&&["armed",...COUNT_CALLS].every(BURN_SOUND.voice.ready);FR.pre=FR.vc&&FL.armed!==L.key?ARMED_S:0;FL.armed=L.key;SND.armed=!FR.pre;
   if(SETTINGS.sound&&!L.replay)BURN_SOUND.voice.preload([rsoClip(rsoKeyOf(L),L.n)]);
   cancelAnimationFrame(FR.raf);FR.raf=requestAnimationFrame(frameFiring);}
 /* the stand a firing is on: the job's, or for a free firing the smallest that takes the motor */
@@ -75,7 +81,7 @@ function setup3d(L){
 function frameFiring(now){
   const L=GAME.last;if(!L||$("fire").hidden){FR.phase="idle";playing3d(false);BURN_SOUND.stop();return;}
   const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0playing3d(true);
-  if(FR.phase==="replay"){const t=FR.rp0+el*REPLAY_SP;drawFiring(Math.min(t,FR.rp1),still);sndAt(Math.min(t,FR.rp1),true);
+  if(FR.phase==="replay"){const t=FR.rp0+el*REPLAY_SP;drawFiring(Math.min(t,FR.rp1),still);sndAt(Math.min(t,FR.rp1),true);flShake(now,0,0);
     if(t<FR.rp1)FR.raf=requestAnimationFrame(frameFiring);else endReplay();return;}
   if(FR.phase==="count"){
     const ec=el-FR.pre,V=BURN_SOUND.voice,beat=VOICE_BEAT[SETTINGS.voice]||{};
@@ -83,42 +89,51 @@ function frameFiring(now){
     /* call k is due k steps in, less its beat when he's calling it (a late frame sounds only the latest one due) */
     let due=-1;while(SND.c<=FIRE_COUNT&&ec>=SND.c*COUNT_STEP-(FR.vc?beat[COUNT_CALLS[SND.c]]||0:0))due=SND.c++;
     if(due>=0&&!(FR.vc&&V.say(COUNT_CALLS[due],{pa:true,now:true})))BURN_SOUND.beep(due===FIRE_COUNT);
+    if(due>=0&&due<FIRE_COUNT)flCount();
     const left=FIRE_COUNT-Math.floor(ec/COUNT_STEP);
     $("frCount").textContent=ec<0?"Armed":left>0?String(left):"Fire";$("frCount").hidden=false;
-    drawFiring(-1,still,el/(FR.pre+FIRE_COUNT*COUNT_STEP+0.25));   // the last argument: how far through the countdown (the hush house's fly-in)
+    drawFiring(-1,still,FIRST.on?null:el/(FR.pre+FIRE_COUNT*COUNT_STEP+0.25));   // the last argument: how far through the countdown (the hush house's fly-in; the coached first firing is already at the stand)
     if(ec>=FIRE_COUNT*COUNT_STEP+0.25){FR.phase="burn";FR.t0=now;$("frCount").hidden=true;}
     FR.raf=requestAnimationFrame(frameFiring);return;}
   $("frCount").hidden=true;
   const t=frTime(el),tDone=Math.max(FR.tEnd,FR.tFly);
   drawFiring(t,still);sndAt(t,false);
+  const lg=f.log,burning=t<=FR.tEnd,i=BURN_VIS.at(lg,Math.min(t,FR.tEnd));
+  flShake(now,burning?lg.f[i]/FR.fPk:0,burning?roughAt(lg,i):0);flLoad(now,burning?lg.p[i]:0,f.limits.pBurst);
+  const boom=boomAt(f);if(boom!=null&&t>=boom&&!L.lot)flReveal(now,still);   // a burst gets its stamp while the bits are still coming down
   if(t<tDone+frAfter())FR.raf=requestAnimationFrame(frameFiring);
   else if(FR.rp0>=0&&!FR.replayed&&!still)startReplay();
   else{FR.phase="done";playing3d(false);sndDone();if(FR.rp0>=0)$("frReplay").hidden=false;$("frPlume").hidden=!FR.d3;}
+  if(t>=tDone)flReveal(now,still||FR.phase!=="burn");
   if(t>=tDone&&$("frNext").hidden){$("frNext").hidden=false;$("frAbort").hidden=true;$("frNext").focus({preventScroll:true});}}
 /* the slow-motion replay of a failure: the same seconds again at REPLAY_SP, from the close-up camera in 3D */
 function startReplay(){
+  flReveal(performance.now(),true);$("frStamp").hidden=true;$("frStamp").classList.remove("land");
   FR.replayed=true;FR.phase="replay";FR.t0=performance.now();Object.assign(SND,{lit:false,boom:false,out:false});$("frSlow").hidden=false;$("frReplay").hidden=true;
   $("frSpeed").textContent=`slowed ×${REPLAY_SP}`;
   if(FR.d3){const S=BURN_VIS.s3.S,k=GAME.last.f.failure.key;FR.shot0=S.shot;
     if(GAME.last.f.flight){S.shot=1;S.orbit=null;}else if(k==="cato"){S.shot=0;S.orbit={az:-0.35,el:0.12,zoom:0.8};}else{S.shot=1;S.orbit=null;}}
   cancelAnimationFrame(FR.raf);FR.raf=requestAnimationFrame(frameFiring);}
 function endReplay(){
-  FR.phase="done";playing3d(false);sndDone();$("frSlow").hidden=true;$("frReplay").hidden=false;
+  FR.phase="done";$("frStamp").hidden=false;playing3d(false);sndDone();$("frSlow").hidden=true;$("frReplay").hidden=false;
   $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
   if(FR.d3){const S=BURN_VIS.s3.S;S.shot=FR.shot0||0;S.orbit=null;}
   drawFiring(Math.max(FR.tEnd,FR.tFly)+frAfter(),reduced());}
+/* how jumpy the pressure trace is at sample i, 0 to 1; and when a run goes bang (null: it doesn't) */
+const roughAt=(lg,i)=>Math.min(1,Math.abs(lg.p[i]-lg.p[Math.max(0,i-2)])/FR.pPk*12);
+function boomAt(f){const fl=f.failure,fly=f.flight;return fl&&fl.destructive?fl.t:fly&&fly.lost?fly.tLost:null;}
 /* sound and vibration at sim time t (slow: in the replay, where nothing vibrates and the relay doesn't click again) */
 function sndAt(t,slow){
   if(t<0)return;
   const B=BURN_SOUND,f=GAME.last.f,lg=f.log,fl=f.failure,fly=f.flight,burning=t<=FR.tEnd;
-  if(!SND.lit){SND.lit=true;if(!slow){B.click();B.buzz(fl&&fl.key==="hangfire"?"hangfire":"ignite");}}
+  if(!SND.lit){SND.lit=true;if(!slow){B.click();B.buzz(fl&&fl.key==="hangfire"?"hangfire":"ignite");if(!(fl&&fl.key==="hangfire"))flKick("ignite");}}
   if(burning&&!B.motor.on())B.motor.start(Math.max(0,Math.min(1,(Math.log10(FR.fPk)-1.3)/3.2)));
-  const i=BURN_VIS.at(lg,Math.min(t,FR.tEnd)),j=Math.max(0,i-2);
-  B.motor.set({f:burning?lg.f[i]/FR.fPk:0,rough:burning?Math.min(1,Math.abs(lg.p[i]-lg.p[j])/FR.pPk*12):0,
+  const i=BURN_VIS.at(lg,Math.min(t,FR.tEnd));
+  B.motor.set({f:burning?lg.f[i]/FR.fPk:0,rough:burning?roughAt(lg,i):0,
     jet:fl&&fl.key==="burnthrough"&&t>=fl.t&&burning?1:0,dist:fly?BURN_VIS.pathAt(fly.samples,Math.min(t,FR.tFly)).h:0,slow});
-  const boomAt=fl&&fl.destructive?fl.t:fly&&fly.lost?fly.tLost:null;
-  if(boomAt!=null&&t>=boomAt&&!SND.boom){SND.boom=true;const k=fl&&fl.destructive?fl.key:"lost";
-    B.bang(k==="cato"?1:k==="eject"?0.45:k==="burnthrough"?0.3:0.7);if(!slow)B.buzz(k);}
+  const boom=boomAt(f);
+  if(boom!=null&&t>=boom&&!SND.boom){SND.boom=true;const k=fl&&fl.destructive?fl.key:"lost";
+    B.bang(k==="cato"?1:k==="eject"?0.45:k==="burnthrough"?0.3:0.7);flKick(k,slow?0.5:1);if(!slow)B.buzz(k);}
   if(!burning&&!SND.out){SND.out=true;if(!slow&&!(fl&&fl.destructive))B.click();}}
 /* the run is over: the roar stops and, the first time, the logger chirps that it has saved the data */
 function sndDone(){BURN_SOUND.motor.stop();if(!SND.saved){SND.saved=true;BURN_SOUND.chirp(true);BURN_SOUND.voice.say("safe",{pa:true});}}
@@ -146,11 +161,13 @@ function drawFiring(t,still,intro){
   const tt=t<0?0:Math.min(t,fly?FR.tFly:FR.tEnd);
   $("frP").textContent=fly?String(Math.round(t<0?0:BURN_VIS.pathAt(fly.samples,Math.min(t,FR.tFly)).h)):(t<0?0:lg.p[i]/1e6).toFixed(2);$("frF").textContent=String(Math.round(t<0?0:lg.f[i]));$("frT").textContent=tt.toFixed(2);}
 function abortFiring(){
-  if(FR.phase==="count"){cancelAnimationFrame(FR.raf);FR.phase="idle";undoFiring();toast("Countdown held. The motor is still on the stand.");showScreen("design");
+  if(FR.phase==="count"){cancelAnimationFrame(FR.raf);FR.phase="idle";undoFiring();toast("Countdown held. The motor is still on the stand.");
+    if(FIRST.step==="armed")firstArm();else if(FIRST.on)firstFix();else showScreen("design");
     if(BURN_SOUND.voice.say("hold",{pa:true,now:true}))BURN_SOUND.voice.say("held",{pa:true});return;}
   toast("Once it's lit, it's lit.");$("frAbort").disabled=true;}
 function initFiring(){
   $("frAbort").addEventListener("click",abortFiring);
+  $("frFire").addEventListener("click",()=>{FR.phase="idle";guideOff();startFiring(GAME.slot);});
   $("frNext").addEventListener("click",()=>{cancelAnimationFrame(FR.raf);FR.phase="idle";playing3d(false);BURN_SOUND.stop();openReport();});
   $("frMute").addEventListener("click",toggleMute);muteUI();
   /* phones only start audio from a tap: wake the audio on any tap or key while sound is on */

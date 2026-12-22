@@ -14,7 +14,7 @@
 /* A quiet link to the studio's tip page at the foot of a report, under its buttons (Kelbo, 8 December 2026: a Support
    Longlight button on every game's end screen). It opens in a new tab; a logbook entry read again has none. */
 const RP_SUPPORT='<p class="rp-sup"><a href="https://longlight.games/support.html" target="_blank" rel="noopener">Support Longlight</a></p>';
-const STAMP={lot:"Tender lost",cato:"CATO",eject:"Nozzle lost",burnthrough:"Burn-through",hangfire:"Hang fire",chuff:"Chuffing",spec:"Spec miss",yield:"Case yielded"};
+const STAMP={lot:"Tender lost",cato:"Burst",eject:"Nozzle lost",burnthrough:"Burn-through",hangfire:"Hang fire",chuff:"Chuffing",spec:"Spec miss",yield:"Case yielded"};
 const RSO_LINES={
   A:["Clean curve. Write it up and go home early.","It did what you said it would. Rare. Signed.","Textbook. I'll pin the trace on the blockhouse wall."],
   B:["Close enough for the customer. Not for me.","A good motor. Next time, a better one."],
@@ -44,6 +44,11 @@ function rsoKeyOf(L){
   const LT=L.lot;if(LT){const G=LT.gl;return G.pass?(G.letter==="A"&&!G.fails?"lotA":G.letter):"lot";}
   const f=L.f,g=L.g,c=L.c,fl=f.failure,fly=f.flight||null;
   return fly&&fly.lost?"lost":c?(g.pass?(fly&&g.letter==="A"?"flyA":g.letter):g.why):(fl?fl.key:"free");}
+/* the stamp a firing gets, on the stand (app/feel.js) and on the report */
+function stampOf(L){
+  const f=L.f,g=L.g,fl=f.failure,G=L.lot&&L.lot.gl;
+  if(G)return{pass:G.pass,text:G.pass?`Lot accepted · ${G.letter}`:"Tender lost"};
+  return{pass:L.c?g.pass:!fl,text:f.flight&&f.flight.lost?"Rocket lost":L.c?(g.pass?`Pass · ${g.letter}`:STAMP[g.why]||"Fail"):(fl?STAMP[fl.key]:"Logged")};}
 const pctS=v=>(v>=0?"+":"−")+Math.abs(v*100).toFixed(Math.abs(v)<0.1?1:0)+"%";
 /* the report's number: S-n in the sandbox, D<daily no>-n on the Daily Spec, 41-nnn otherwise */
 const reportNo=L=>L.sandbox?`S-${L.n}`:L.daily?`D${L.c.no}-${L.n}`:`41-${String(L.no).padStart(3,"0")}`;
@@ -53,15 +58,12 @@ function bestNote(b){if(!b)return"";const fs=n=>`${n} firing${n===1?"":"s"}`;
   if(b.first)return`<p class="rp-best">First delivery of this job on this phone: <b>${esc(b.l)} in ${fs(b.n)}</b>. That's the best to beat.</p>`;
   if(b.grade||b.fewer)return`<p class="rp-best new"><b>A new best</b>: ${b.grade?`grade ${esc(b.l)}, better than ${esc(b.prev.l)}`:`grade ${esc(b.l)}`}${b.fewer?`, in ${fs(b.n)} (was ${b.prev.n})`:`, in ${fs(b.n)}`}.</p>`;
   return`<p class="rp-best">Your best on this job: <b>${esc(b.best.l)} in ${fs(b.best.n)}</b>.</p>`;}
-function openReport(){anFired();renderReport();showScreen("report");coachReport();if(GAME.last&&!GAME.last.replay&&rsoSaid)BURN_SOUND.voice.say(rsoSaid);}
+function openReport(){anFired();renderReport();showScreen("report");firstReport();drawReportChart();if(GAME.last&&!GAME.last.replay&&rsoSaid)BURN_SOUND.voice.say(rsoSaid);}
 function renderReport(){
   const L=GAME.last;if(!L)return;
   /* a lot: the details below are for the selected motor; the stamp is the lot's */
   const LT=L.lot,f=LT?LT.fires[LT.sel]:L.f,g=LT?LT.gl.grades[LT.sel]:L.g,c=L.c,sl=BURN_SIM.SLOTS[L.slot],tG=L.tGrain??sl.tGrain,fl=f.failure,ms=f.meas.sum,ps=f.pred.sum,m=f.motor;
-  const fly=f.flight||null,lost=!!(fly&&fly.lost);
-  let pass=c?g.pass:!fl;const key=rsoKeyOf(L);
-  let stamp=lost?"Rocket lost":c?(g.pass?`Pass · ${g.letter}`:STAMP[g.why]||"Fail"):(fl?STAMP[fl.key]:"Logged");
-  if(LT){const G=LT.gl;pass=G.pass;stamp=G.pass?`Lot accepted · ${G.letter}`:"Tender lost";}
+  const fly=f.flight||null,key=rsoKeyOf(L),{pass,text:stamp}=stampOf(L);
   rsoSaid=rsoClip(key,L.n);
   /* the spec, line by line: band, predicted at this temperature, measured */
   const checks=c?g.checks.length?g.checks:BURN_SIM.specCheck(c.spec,ms,m):[];
@@ -103,11 +105,13 @@ function renderReport(){
   /* the Daily Spec: how today stands, and sharing it */
   const dl=L.daily?`<section class="card rp-daily"><h3>Daily Spec No. ${c.no}</h3><p>${L.daily.isBest&&L.daily.bestN>1?"<b>A new best.</b> ":""}${L.daily.best?`Today's best: <b>${L.daily.best}</b>, on firing ${L.daily.bestN}.`:"No pass yet today. Fire again: only the best counts."}</p>
     <p class="hint">${L.daily.best==="A"?"An A is as good as it gets. Share it, or keep firing for the fun of it.":"Fire as often as you like; the best grade is kept."}</p></section>`:"";
-  const act=L.replay?`<button type="button" class="btn pri" id="rpLog">Back to the logbook</button>`
-    :L.sandbox?`<button type="button" class="btn pri" id="rpBench">Back to the bench</button><button type="button" class="btn" id="rpAgain">Fire another</button><button type="button" class="btn" id="rpSbx">Other jobs</button><button type="button" class="btn" id="rpTitle">Title</button>`
-    :L.daily?`<button type="button" class="btn pri" id="rpBench">Back to the bench</button><button type="button" class="btn" id="rpAgain">Fire another</button><button type="button" class="btn" id="rpShare">Share</button><button type="button" class="btn" id="rpTitle">Title</button>`
-    :L.out&&L.out.done?`<button type="button" class="btn pri" id="rpBoard">Work orders</button><button type="button" class="btn" id="rpBench">Back to the bench</button>`
-    :`<button type="button" class="btn pri" id="rpBench">Back to the bench</button>${!c||S.career&&S.career.jobs[c.id]?`<button type="button" class="btn" id="rpAgain">Fire another</button>`:""}${c?`<button type="button" class="btn" id="rpBoard">Work orders</button>`:""}`;
+  /* the buttons: the first two stay in reach at the foot of the screen (.rp-dock), the rest sit under the report */
+  const btn=(id,text,pri)=>`<button type="button" class="btn${pri?" pri":""}" id="${id}">${text}</button>`,bench=btn("rpBench","Back to the bench",true),again=btn("rpAgain","Fire another");
+  const act=L.replay?[btn("rpLog","Back to the logbook",true)]
+    :L.sandbox?[bench,again,btn("rpSbx","Other jobs"),btn("rpTitle","Title")]
+    :L.daily?[bench,L.daily.best==="A"?btn("rpShare","Share"):again,L.daily.best==="A"?again:btn("rpShare","Share"),btn("rpTitle","Title")]
+    :L.out&&L.out.done?[btn("rpBoard","Work orders",true),btn("rpBench","Back to the bench")]
+    :[bench].concat(!c||S.career&&S.career.jobs[c.id]?again:[],c?btn("rpBoard","Work orders"):[]);
   $("rpBody").innerHTML=`
     <header class="rp-form"><div class="ghost" aria-hidden="true">АҚСОР · 41</div>
       <span class="site">Aqsor Range · Site 41 · ${esc(fly?"Launch rail":c?BURN_SIM.STANDS[c.stand].name:"Stand 3")}</span>
@@ -125,7 +129,8 @@ function renderReport(){
     ${hintCard(L)}${bill}<details class="card rp-bh"><summary>Blockhouse data: this motor against its ratings</summary><ul class="mono">${blockhouse.map(x=>`<li>${x.startsWith("<button")?x:esc(x)}</li>`).join("")}</ul>
       <p class="hint"><button type="button" class="gl" data-g="blockhouse">The blockhouse</button>. ${full?"Every real motor is a little different. These are the dice this one rolled; the next motor rolls again.":"The basic data logger only catches the batch and the case. Blockhouse instruments (Facilities) read the rest: closures, liner, igniter, throat wear, voids and cracks."}</p></details>
     <footer class="rp-sign"><p>“${esc(rsoLine(key,L.n))}”</p><p class="sig">R. Abenov, RSO</p></footer>
-    <div class="rp-act">${act}${canShareSheet(L)?`<button type="button" class="btn" id="rpSheet">Data sheet</button>`:""}</div>${L.replay?"":RP_SUPPORT}`;
+    <div class="rp-act">${act.slice(2).join("")}${canShareSheet(L)?`<button type="button" class="btn" id="rpSheet">Data sheet</button>`:""}</div>${L.replay?"":RP_SUPPORT}
+    <div class="rp-dock">${act.slice(0,2).join("")}</div>`;
   initReportTap();drawReportChart();}
 /* "Why it differed from the bench" (1.4): on a firing that ran to the end, what moved the real motor away from the
    bench's 20 °C prediction, one cause at a time (sim/explain.js), as a share of each spec number. With the basic logger
@@ -208,7 +213,7 @@ function initReportTap(){
   for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,()=>{held=false;});}
 function initReport(){
   $("rpBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;showScreen("design");drawAll();goToField(b.dataset.goto);coachFix();}
+    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;showScreen("design");drawAll();goToField(b.dataset.goto);}
     else if(b.id==="rpBench"){showScreen("design");drawAll();}
     else if(b.id==="rpAgain"){showScreen("design");drawAll();toStand();}
     else if(b.id==="rpBoard")openBoard();

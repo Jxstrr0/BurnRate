@@ -6,6 +6,7 @@
 | --- | --- |
 | `html/head.html` | `<head>`, the self-hosted fonts, the loading splash (studio logo) and its `__ld` / `__ldDone` hooks; opens the main `<style>` |
 | `css/style.css` | the whole look: colour tokens, buttons, cards, the title screen, the sheet, toasts |
+| `css/feel.css` | styles for `app/feel.js` and `app/first.js`, the buttons that stay at the foot of the screen, and the sideways phone layout |
 | `html/body.html` | closes `<style>`; the page markup (title, work orders, design bench, the stand, the report, sheet, toast) |
 | `sim/open.js` | opens the sim `<script>` and `const BURN_SIM=(()=>{` |
 | `sim/rng.js` | seeded RNG: `makeRng`, `rngStreams`, `hashStr` |
@@ -62,9 +63,11 @@
 | `app/sandbox.js` | the Sandbox: practise any job up to the career's tier with no money or deadlines, its own bench per job |
 | `app/library.js` | your motors: save, load and delete motors on the Data sheet (`brn-library`, 1.7) |
 | `app/hint.js` | the stuck hint: the Job sheet's Hint button (free after 2 misses, paid before, free in the Sandbox), the report's partner's note (1.7) |
+| `app/feel.js` | how the big moments feel (1.9): `FEEL` (every timing and size), the jolt and tremble, the burst gauge and heartbeat, the spec ticked off and the stamp |
 | `app/firing.js` | the stand screen: countdown (Ruslan's armed call and voiced count when his voice is on, `VOICE_CALLS`), live strip chart and gauges, the Abort button, the 3D or 2D stand, the slow-motion replay |
 | `app/report.js` | the range report / incident report: cause, factors, where-to-fix, the bill, Ruslan Abenov's sign-off (read aloud on a fresh report: `rsoClip`) |
-| `app/coach.js` | the coach-card tour on the first job: one-off cards that ring what they talk about; switch and "seen" in `brn-settings` |
+| `app/coach.js` | the coach cards: one-off cards for the full bench and the work orders; switch and "seen" in `brn-settings` |
+| `app/first.js` | the coached first firing (1.9): a new phone's first career starts at the stand; fire, read, fix the throat, fire again, name the startup |
 | `app/share.js` | the motor data sheet: a 1080 × 1350 picture of a passed motor's certificate, shared as a PNG or saved |
 | `app/debug.js` | the `?debug=1` bench: reference motors, predicted curves, data sheet |
 | `app/analytics.js` | anonymous play counts (1.7.6.0): cookieless notes to PostHog from the live site only (`anTrack`, `anClean`, `anReady`, `anScreen`, `anFired`), the Play counts switch (`brn-analytics`) |

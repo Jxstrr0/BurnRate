@@ -17,9 +17,10 @@ const BURN_SOUND=(()=>{"use strict";
 const AC=window.AudioContext||window.webkitAudioContext;
 let ctx=null,out=null,bufs=null,M=null,sndOn=true,hapOn=true;
 /* the vibration patterns, in milliseconds (buzz, pause, buzz...) */
-const HAPTIC={ignite:[28],cato:[90,40,220],eject:[60,40,90],burnthrough:[30,30,30,30,70],lost:[70,40,140],hangfire:[15,60,15]};
+const HAPTIC={ignite:[28],cato:[90,40,220],eject:[60,40,90],burnthrough:[30,30,30,30,70],lost:[70,40,140],hangfire:[15,60,15],
+  tick:[12],heart:[18],stamp:[45]};
 /* mixing levels: the roar's layers at full thrust, and the one-off sounds */
-const MIX={master:0.8,rumble:0.9,roar:0.38,crackle:0.55,hiss:0.3,beep:0.22,click:0.45,chirp:0.11,bang:1.0,voice:0.95,tannoy:1.25};
+const MIX={master:0.8,rumble:0.9,roar:0.38,crackle:0.55,hiss:0.3,beep:0.22,click:0.45,chirp:0.11,bang:1.0,thump:0.5,tick:0.2,voice:0.95,tannoy:1.25};
 /* the tannoy: the range's loudspeakers pass roughly 300 Hz to 3.4 kHz */
 const TANNOY={lo:300,hi:3400};
 
@@ -100,6 +101,22 @@ function bang(size){if(!ensure())return;
   o.connect(og);og.connect(out);og.gain.setValueAtTime(MIX.bang*0.9*sz,t);og.gain.exponentialRampToValueAtTime(0.0001,t+dur*0.7);
   o.start(t);o.stop(t+dur);}
 
+/* ---- the big moments (1.9, app/feel.js) ---- */
+/* a low knock with a hard edge, so a phone's small speaker still carries it */
+function thump(vol){if(!ensure())return;const v=(vol||1)*MIX.thump,t=ctx.currentTime;
+  const o=ctx.createOscillator(),g=gain(0);o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(48,t+0.12);
+  o.connect(g);g.connect(out);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);o.start(t);o.stop(t+0.22);
+  const s=ctx.createBufferSource(),x=filt("lowpass",900),n=gain(0);s.buffer=bufs.white;s.connect(x);x.connect(n);n.connect(out);
+  n.gain.setValueAtTime(v*0.5,t);n.gain.exponentialRampToValueAtTime(0.0001,t+0.05);s.start(t,Math.random());s.stop(t+0.06);}
+const heart=u=>{thump(0.5+0.5*u);};
+function stamp(){thump(1.4);click();}
+/* a check passed (each one a step higher) or missed */
+function tick(i){if(ensure())tone(660*Math.pow(2,(i||0)*2/12),0.12,MIX.tick,"triangle");}
+function miss(){if(!ensure())return;tone(208,0.18,MIX.tick,"triangle");tone(196,0.22,MIX.tick*0.7,"triangle",0.02);}
+/* a pass: the better the grade, the longer the run of notes. A miss: two falling ones */
+function win(letter){if(!ensure())return;[523,659,784,1047].slice(0,letter==="A"?4:letter==="B"?3:2).forEach((f,i)=>tone(f,0.3,MIX.tick,"triangle",0.12+i*0.09));}
+function lose(){if(!ensure())return;tone(247,0.25,MIX.tick,"triangle",0.12);tone(185,0.4,MIX.tick,"triangle",0.28);}
+
 /* ---- Ruslan's voice ---- */
 let vLang="off",vGen=0,vSrc=null,vQ=[];
 const vBufs={},vReady={};   // "en/fire": the decoding promise, and the decoded buffer once it's ready
@@ -142,5 +159,5 @@ function setOn(sound,haptics){
 function stop(){motorStop(0.25);}
 document.addEventListener("visibilitychange",()=>{if(!ctx)return;
   if(document.hidden)ctx.suspend().catch(()=>{});else if(sndOn)ctx.resume().catch(()=>{});});
-return{unlock,setOn,stop,beep,voice:{lang:voiceLang,preload:voicePreload,ready:voiceReady,say,stop:voiceStop},click,chirp,bang,buzz,canBuzz,motor:{start:motorStart,set:motorSet,stop:motorStop,on:()=>!!M},HAPTIC};})();
+return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:voiceLang,preload:voicePreload,ready:voiceReady,say,stop:voiceStop},click,chirp,bang,buzz,canBuzz,motor:{start:motorStart,set:motorSet,stop:motorStop,on:()=>!!M},HAPTIC};})();
 </script>

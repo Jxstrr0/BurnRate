@@ -1,6 +1,7 @@
 # build order for index.html: one src/ path per line (node build.js concatenates them, byte for byte)
 html/head.html
 css/style.css
+css/feel.css
 html/body.html
 # --- the sim block (BURN_SIM): pure, no DOM; tools/sim-test.js loads it in node ---
 sim/open.js
@@ -62,9 +63,11 @@ app/daily.js
 app/sandbox.js
 app/library.js
 app/hint.js
+app/feel.js
 app/firing.js
 app/report.js
 app/coach.js
+app/first.js
 app/share.js
 app/debug.js
 app/passport-stamp.js

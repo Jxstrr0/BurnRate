@@ -514,7 +514,7 @@ function s3Smoke(d,fail,age,ex){
   if(burst){const c=S3.base.clone();c.x+=o.caseLen*0.5;const big=(fail.key==="cato"?1:0.45)*Math.max(0.35,Math.min(3,o.len*2.5));
     for(let j=0;j<120&&m<n;j++){const a=age-j*0.008;if(a<0)break;const az=h01(j+40)*6.283,el=h01(j+41)*1.4,sp=(2+h01(j+42)*5)*big,run=sp*0.6*(1-Math.exp(-a/0.6));
       P[m*3]=c.x+Math.cos(az)*Math.cos(el)*run+w.x*wind*a;P[m*3+1]=Math.max(0.2,c.y+Math.sin(el)*run+0.4*a);P[m*3+2]=c.z+Math.sin(az)*Math.cos(el)*run+w.z*wind*a;
-      Z[m]=(0.6+a*1.4)*big*(0.7+0.6*h01(j+43))+sz*2;A[m]=0.42*big*Math.max(0,1-a/7)*Math.min(1,a*10);
+      Z[m]=(0.6+a*1.4)*big*(0.7+0.6*h01(j+43))+sz*2;A[m]=Math.min(1,0.42*big*Math.max(0,1-a/7)*Math.min(1,a*10));   // past 1 a puff takes light away, and the fireball behind it turns blue
       if(IN){const q=new T.Vector3(P[m*3],P[m*3+1],P[m*3+2]);s3Keep(q,0.2);P[m*3]=q.x;P[m*3+1]=q.y;P[m*3+2]=q.z;}m++;}}
   S.geo.setDrawRange(0,m);for(const k of["position","size","alpha"])S.geo.attributes[k].needsUpdate=true;
   /* glow: one sprite on the nozzle, and a fireball after a burst */

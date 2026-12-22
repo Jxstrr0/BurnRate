@@ -4,6 +4,8 @@ function start(){
   loadSettings();BURN_SOUND.setOn(SETTINGS.sound,SETTINGS.haptics);BURN_SOUND.voice.lang(SETTINGS.voice);
   applyTheme();
   $("verLbl").textContent="v"+VERSION;
+  /* the charts are drawn on canvases, which never ask for a font themselves: have both weights in before the first one */
+  if(document.fonts&&document.fonts.load)for(const w of[600,800])document.fonts.load(`${w} 12px "Sofia Cond"`).catch(()=>{});
   loadSave();loadLib();renderTitle();initTitle();initBoard();
   initFiring();initReport();
   if(/[?&]debug=1\b/.test(location.search))debugPage();

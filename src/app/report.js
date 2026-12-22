@@ -113,7 +113,7 @@ function renderReport(){
     :L.out&&L.out.done?[btn("rpBoard","Work orders",true),btn("rpBench","Back to the bench")]
     :[bench].concat(!c||S.career&&S.career.jobs[c.id]?again:[],c?btn("rpBoard","Work orders"):[]);
   $("rpBody").innerHTML=`
-    <header class="rp-form"><div class="ghost" aria-hidden="true">АҚСОР · 41</div>
+    <header class="rp-form"><div class="ghost" aria-hidden="true">ПОЛИГОН 41</div>
       <span class="site">Aqsor Range · Site 41 · ${esc(fly?"Launch rail":c?BURN_SIM.STANDS[c.stand].name:"Stand 3")}</span>
       <h2 class="sign">${fl&&fl.destructive?"Incident report":fly?"Flight report":"Range report"} <span class="mono">No. ${reportNo(L)}</span></h2>
       <p class="rp-meta mono">${esc(ps.designation)} · ${sl.name.toLowerCase()} · ${degC(tG)} grain · ${LT?`lot of ${LT.fires.length}, motor ${LT.sel+1} below`:`${fly?"launch":"motor"} ${L.n}`}${c?` · ${esc(c.client)}`:""}</p>

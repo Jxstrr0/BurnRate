@@ -12,14 +12,14 @@ function curves(cv,run,o){
   const L=36,R=42,T=12,B=22,w=W-L-R,h=H-T-B,n=run.t.length,tMax=run.t[n-1]*1.04;
   let pPk=0,fPk=0;for(let i=0;i<n;i++){if(run.p[i]>pPk)pPk=run.p[i];if(run.f[i]>fPk)fPk=run.f[i];}
   const pMax=nice(pPk/1e6*1.12),nd=divs(pMax),fMax=nice(fPk*1.12/nd)*nd,X=t=>L+w*t/tMax,Yp=p=>T+h-h*Math.min(1.04,p/1e6/pMax),Yf=f=>T+h-h*Math.min(1.04,f/fMax);
-  c.font=`10px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
+  c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
   /* the thrust scale shares the pressure scale's gridlines (nd of them), each a round step */
   for(let i=0;i<=nd;i++){const y=T+h-h*i/nd;c.strokeStyle=k.line;c.beginPath();c.moveTo(L,y+.5);c.lineTo(L+w,y+.5);c.stroke();
     c.fillStyle=k.pred;c.textAlign="right";c.fillText(fmtAxis(pMax*i/nd,pMax),L-5,y);
     c.fillStyle=k.ink;c.textAlign="left";c.fillText(fmtAxis(fMax*i/nd,fMax),L+w+5,y);}
   /* units at the top of each scale stand in for a key: blue MPa on the left, graphite N on the right */
-  c.font=`600 10px ${k.mono}`;c.textBaseline="alphabetic";c.fillStyle=k.pred;c.textAlign="left";c.fillText("MPa",L+4,T+9);
-  c.fillStyle=k.ink;c.textAlign="right";c.fillText("thrust N",L+w-4,T+9);c.font=`10px ${k.mono}`;
+  c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.fillStyle=k.pred;c.textAlign="left";c.fillText("MPa",L+4,T+9);
+  c.fillStyle=k.ink;c.textAlign="right";c.fillText("thrust N",L+w-4,T+9);c.font=`600 12.5px ${k.mono}`;
   const tStep=nice(tMax/4.5);c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-6);
   /* reference lines: case yield (stencil red, dashed) and the grade's stable minimum (dotted) */
@@ -43,7 +43,7 @@ function curves(cv,run,o){
 /* the cursor's readout: a card-coloured box beside the cursor (on whichever side has room), lines of mono text, and an
    optional end view of the port drawn by port(ctx, x, y, size) at its top */
 function readoutBox(c,k,lines,x,L,T,w,h,port){
-  c.save();c.font=`10px ${k.mono}`;
+  c.save();c.font=`600 12.5px ${k.mono}`;
   const lh=13,pad=6,ps=port?Math.min(54,h*0.42):0,tw=Math.max(ps,...lines.map(s=>c.measureText(s).width)),bw=tw+pad*2,bh=lines.length*lh+pad*2+(ps?ps+4:0);
   const right=x+10+bw<=L+w,bx=right?x+10:Math.max(L,x-10-bw),by=T+4;
   c.globalAlpha=0.93;c.fillStyle=k.card;c.fillRect(bx,by,bw,bh);c.globalAlpha=1;c.strokeStyle=k.line;c.lineWidth=1;c.strokeRect(bx+.5,by+.5,bw-1,bh-1);

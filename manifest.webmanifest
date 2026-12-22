@@ -1,14 +1,14 @@
 {
   "name": "Burn Rate",
   "short_name": "Burn Rate",
-  "description": "Design solid rocket motors at a leased Cold War test range, predict the curve, then fire it for real.",
+  "description": "Design a rocket motor, light it on the test stand and find out if it holds.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#E6E3DC",
-  "theme_color": "#E6E3DC",
+  "background_color": "#A9CDBE",
+  "theme_color": "#A9CDBE",
   "categories": ["games", "simulation", "education"],
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

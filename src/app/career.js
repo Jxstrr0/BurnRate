@@ -23,7 +23,7 @@ function renderTitle(){
       <button type="button" class="btn" id="tSaves" aria-label="Saves${c?`, ${safe}`:""}">${T_ICON.saves}Saves${c?`<i class="sdot${n>1?"":" warn"}" aria-hidden="true"></i>`:""}</button>
       <button type="button" class="btn" id="tSet">${T_ICON.set}Settings</button>
       <button type="button" class="btn" id="tHelp">${T_ICON.help}Help</button>
-    </nav>${c?"":`<p class="note">Run a two-person rocket startup on a leased state test stand: take work orders, design motors, fire them and get paid.</p>`}`;}
+    </nav>`;}
 function initTitle(){
   $("tActions").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
     if(b.id==="tCont"){GAME.mode="career";openBoard();}
@@ -108,7 +108,7 @@ function renderBoard(){
     return`<article class="wo card"><header><span class="site">${esc(c.client)}</span>${rep?`<span class="tag">Repeat order</span>`:c.tier>1?`<span class="tag">Tier ${c.tier}</span>`:""}</header>
       <h3>${esc(c.title)}</h3><p>${esc(c.brief)}</p>${specList(c)}
       <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${c.days} range days to deliver${bestBadge(c.id)}</p>
-      <div class="row"><button type="button" class="btn pri" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")
+      <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")
     :`<p class="hint">Nothing new on the board today. ${emptyHint(car)}</p>${waitCard(car,jobs.length)}`;
   $("bdList").innerHTML=h;}
 function initBoard(){
@@ -130,7 +130,7 @@ function facilitiesSheet(){
   openSheet("Facilities",`<p class="hint">Leases and kit from the Range Authority. Each needs a reputation the range trusts and the money up front.</p>`+
     Object.keys(F).map(id=>{const f=F[id],own=BURN_SIM.owns(car,id),why=own?"":BURN_SIM.canBuy(car,id);
       return`<article class="card fac"><h3>${esc(f.name)}</h3><p>${esc(f.note)}</p><p class="hint mono">${fmtCr(f.cost)} · needs reputation ${f.need}</p>
-        ${own?`<span class="stamp pass">Yours</span>`:`<button type="button" class="btn pri" data-buy="${id}"${why?" disabled":""}>Buy</button>${why?` <span class="hint">${esc(why)}</span>`:""}`}</article>`;}).join(""));}
+        ${own?`<span class="stamp pass">Yours</span>`:`<button type="button" class="btn" data-buy="${id}"${why?" disabled":""}>Buy</button>${why?` <span class="hint">${esc(why)}</span>`:""}`}</article>`;}).join(""));}
 document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-buy]");if(!b)return;const car=S.career,id=b.dataset.buy;
   const err=BURN_SIM.buy(car,id);if(err){toast(err);return;}save(true);BURN_SOUND.stamp();BURN_SOUND.win("A");BURN_SOUND.buzz("stamp");closeSheet();renderBoard();
   const g=BURN_SIM.FACILITIES[id].give;
@@ -158,7 +158,7 @@ function savesSheet(part){
   openSheet("Saves and backups",`<h3>On this phone</h3><p class="hint">The game saves itself as you play. A slot keeps an extra copy.</p><ul class="slots">${rows.join("")}</ul>
     <p class="hint" data-bk-store hidden></p>
     <h3 id="svCode">Backup code</h3><p class="hint">One code holds your whole game. Keep it in your notes and paste it into Restore on any phone.</p>
-    <div class="row wrap"><button type="button" class="btn pri" data-bu="backup">Back up</button><button type="button" class="btn pri" data-bu="restore">Restore</button></div>
+    <div class="row wrap"><button type="button" class="btn pri" data-bu="backup">Back up</button><button type="button" class="btn" data-bu="restore">Restore</button></div>
     <div class="row wrap"><button type="button" class="btn" data-bu="file">Save backup file</button><button type="button" class="btn" data-bu="load">Load backup file</button></div>
     <h3 id="svCloud">Cloud backup</h3><div class="clblock">${clHtml()}</div>
 ${ppSupported()?`

@@ -91,9 +91,9 @@ function sizes(ps, out) {
 }
 
 /* ---- sw.js: generated so its cache name carries the version and a hash of everything it precaches ----
-   PRECACHE = index.html + manifest + icons/ + fonts/ + assets/studio/ + lib/ (vendored scripts such as three.js).
+   PRECACHE = index.html + manifest + icons/ + fonts/ + assets/studio/ + the start screen pictures + lib/ (vendored scripts such as three.js).
    Any change to those bytes changes the hash, so sw.js changes, so browsers install it as an update ("New version ready"). */
-const PRECACHE_DIRS = [["icons", /\.(png|svg|ico)$/i], ["fonts", /\.woff2$/i], ["assets/studio", /\.(svg|png)$/i], ["lib", /\.js$/i]];
+const PRECACHE_DIRS = [["icons", /\.(png|svg|ico)$/i], ["fonts", /\.woff2$/i], ["assets/studio", /\.(svg|png)$/i], ["assets", /^title.*\.webp$/i], ["lib", /\.js$/i]];
 function precacheList() {
   const list = ["index.html", "manifest.webmanifest"];
   for (const [dir, re] of PRECACHE_DIRS) {

@@ -5,15 +5,14 @@ is original work for this game (code, the icon, the stylesheet).
 
 ## Fonts (`fonts/`)
 
-All three are under the SIL Open Font License 1.1; the licence texts are beside
-the files. Taken from the `@fontsource` npm packages (5.3.0), latin subsets only
-(plus Martian Mono's Cyrillic for the range stencils).
+Both are under the SIL Open Font License 1.1; the licence texts are beside
+the files. Taken from the `@fontsource` npm packages , latin subsets only
+(plus Golos Text's Cyrillic for the range stencils).
 
 | Font | Authors | Licence | Source |
 | --- | --- | --- | --- |
-| Saira Semi Condensed (400, 600, 700) | The Saira Project Authors (Omnibus-Type) | OFL 1.1 (`fonts/OFL-saira.txt`) | https://github.com/Omnibus-Type/Saira |
-| Saira Stencil One (400) | The Saira Stencil Project Authors (Omnibus-Type) | OFL 1.1 (`fonts/OFL-saira-stencil.txt`) | https://github.com/Omnibus-Type/Saira |
-| Martian Mono (400, 600) | The Martian Mono Project Authors (Evil Martians) | OFL 1.1 (`fonts/OFL-martian-mono.txt`) | https://github.com/evilmartians/mono |
+| Sofia Sans Condensed (600, 800, 900) | The Sofia Sans Project Authors (Lettersoup) | OFL 1.1 (`fonts/OFL-sofia-sans-condensed.txt`) | https://github.com/lettersoup/Sofia-Sans |
+| Golos Text (400, 600, 700) | The Golos Text Project Authors (Paratype) | OFL 1.1 (`fonts/OFL-golos-text.txt`) | https://github.com/googlefonts/golos-text |
 
 ## Studio pieces (`assets/studio/`)
 

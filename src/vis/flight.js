@@ -13,10 +13,10 @@ function altitude(cv,o){
   const last=s=>s&&s.t.length?s.t[s.t.length-1]:0,peak=s=>s?Math.max(0,...s.h):0;
   const tMax=Math.max(last(P),last(M))*1.04||1,hMax=nice(Math.max(peak(P),peak(M))*1.1||1),nd=divs(hMax);
   const X=t=>L+w*Math.min(1,t/tMax),Y=v=>T+h-h*Math.max(0,v)/hMax;
-  c.font=`10px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
+  c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
   for(let i=0;i<=nd;i++){const v=hMax*i/nd,y=Math.round(Y(v))+.5;c.strokeStyle=k.line;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();
     c.fillStyle=k.muted;c.textAlign="right";c.fillText(v>=10000?(v/1000).toFixed(0)+"k":String(Math.round(v)),L-5,y);}
-  c.font=`600 10px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText("height m",L+4,T+10);c.font=`10px ${k.mono}`;
+  c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText("height m",L+4,T+10);c.font=`600 12.5px ${k.mono}`;
   const tStep=nice(tMax/5);c.textAlign="center";
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
   const trace=(s,col,wd,lim)=>{if(!s)return -1;c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();let n=-1;
@@ -27,12 +27,12 @@ function altitude(cv,o){
   /* apogee marks: a tick and the height, the prediction's above its peak, the real one beside its own */
   const mark=(s,col,label,below)=>{if(!s||!s.t.length)return;let j=0;for(let i=1;i<s.h.length;i++)if(s.h[i]>s.h[j])j=i;
     if(s.t[j]>upto&&s===M)return;const x=X(s.t[j]),y=Y(s.h[j]);c.fillStyle=col;c.beginPath();c.arc(x,y,3.5,0,7);c.fill();
-    c.font=`600 10px ${k.mono}`;c.textAlign=x>L+w*0.75?"right":"left";c.textBaseline=below?"top":"alphabetic";
-    c.fillText(label,x+(x>L+w*0.75?-6:6),y+(below?5:-5));c.font=`10px ${k.mono}`;c.textBaseline="alphabetic";};
+    c.font=`800 12.5px ${k.mono}`;c.textAlign=x>L+w*0.75?"right":"left";c.textBaseline=below?"top":"alphabetic";
+    c.fillText(label,x+(x>L+w*0.75?-6:6),y+(below?5:-5));c.font=`600 12.5px ${k.mono}`;c.textBaseline="alphabetic";};
   if(o.apoP!=null)mark(P,k.pred,`${Math.round(o.apoP)} m`,false);
   if(o.lost){if(o.lost.t<=upto){const x=X(o.lost.t),y=Y(o.lost.h);c.strokeStyle=k.stencil;c.lineWidth=2.5;c.beginPath();
       c.moveTo(x-5,y-5);c.lineTo(x+5,y+5);c.moveTo(x+5,y-5);c.lineTo(x-5,y+5);c.stroke();
-      c.fillStyle=k.stencil;c.font=`600 10px ${k.mono}`;c.textAlign="left";c.fillText("lost",x+8,y-6);c.font=`10px ${k.mono}`;}}
+      c.fillStyle=k.stencil;c.font=`800 12.5px ${k.mono}`;c.textAlign="left";c.fillText("lost",x+8,y-6);c.font=`600 12.5px ${k.mono}`;}}
   else if(o.apoM!=null)mark(M,k.meas,`${Math.round(o.apoM)} m`,true);
   if(o.now&&n>=0){c.fillStyle=k.meas;c.beginPath();c.arc(X(M.t[n]),Y(M.h[n]),3.5,0,7);c.fill();}
 }
@@ -50,7 +50,7 @@ function sky(cv,o){
   const g=c.createLinearGradient(0,0,0,ground);g.addColorStop(0,k.card);g.addColorStop(1,k.line);c.fillStyle=g;c.fillRect(0,0,W,ground);
   c.fillStyle=k.line;c.fillRect(0,ground,W,H-ground);
   /* height gridlines on the left */
-  const step=nice(hTop/3.2),nd=Math.floor(hTop/step);c.font=`10px ${k.mono}`;c.textBaseline="middle";c.textAlign="left";
+  const step=nice(hTop/3.2),nd=Math.floor(hTop/step);c.font=`600 12.5px ${k.mono}`;c.textBaseline="middle";c.textAlign="left";
   for(let i=1;i<=nd;i++){const v=step*i,y=Math.round(Y(v))+.5;if(y<top-4)continue;c.strokeStyle=k.line;c.globalAlpha=0.7;c.setLineDash([2,4]);c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();c.setLineDash([]);c.globalAlpha=1;
     c.fillStyle=k.muted;c.fillText(v>=10000?(v/1000).toFixed(0)+" km":Math.round(v)+" m",4,y-7);}
   /* the blockhouse far off, the rail at the launch point */

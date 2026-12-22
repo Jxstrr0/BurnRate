@@ -89,7 +89,7 @@ function section(cv,m,x,info,h){
   /* the readouts beside the end view, in columns of up to three lines */
   c.textAlign="left";c.textBaseline="top";
   const lines=info||[],rows=Math.min(3,lines.length),lh=Math.min(17,(H-top)/rows),colW=Math.max(96,(W-pad-dE-14)/2);
-  lines.forEach((ln,i)=>{const col=Math.floor(i/rows),row=i%rows;c.font=i?`11px ${k.mono}`:`600 12px ${k.mono}`;c.fillStyle=i?k.muted:k.ink;
+  lines.forEach((ln,i)=>{const col=Math.floor(i/rows),row=i%rows;c.font=i?`600 12.5px ${k.mono}`:`600 13px ${k.mono}`;c.fillStyle=i?k.muted:k.ink;
     c.fillText(ln,pad+dE+14+col*colW,top+4+row*lh);});
 }
 Object.assign(VIS,{section,endView});

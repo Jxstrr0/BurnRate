@@ -645,7 +645,7 @@ nothing else in that repo.
 | Era and setting | **Decided:** 2030s, Aqsor Range (old Site 41), leased state range on a steppe salt flat |
 | Country and currency names | **Decided:** Altyn Steppe Republic; money in plain credits (`cr`) |
 | Tier 4 tone | Government booster tenders, reliability-focused, no weapons framing |
-| Look and fonts | **Decided:** "Faded state-range", Saira Semi Condensed + Saira Stencil One + Martian Mono |
+| Look and fonts | **Decided:** "Faded state-range"; replaced on 22 December 2026 (1.8.0.0) by "Blockhouse console", Sofia Sans Condensed + Golos Text (CLAUDE.md, Look) |
 | How far to take the 3D stand | **Decided:** full 3D flight; set shots plus drag to orbit; sound on with a mute |
 | Voice lines | Approved 13 Nov 2026: English and Russian, Multilingual, 6,000-credit project cap (section 0) |
 | Name of the Range Safety Officer | **Decided:** Ruslan Abenov |

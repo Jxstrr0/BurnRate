@@ -6,8 +6,8 @@
    1.7.0.2: a media file is saved once, under its plain address (anything after a "?" is ignored, and opening a file as a
    page saves nothing), so the cache can't be filled with copies of one file. */
 "use strict";
-const CACHE = "brn-shell-v1.9.0.0-7a0f8e51d1", MEDIA = "brn-media-2bab1a38";
-const PRECACHE = ["index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","icons/icon.svg","fonts/martian-mono-cyrillic-400-normal.woff2","fonts/martian-mono-latin-400-normal.woff2","fonts/martian-mono-latin-600-normal.woff2","fonts/saira-semi-condensed-latin-400-normal.woff2","fonts/saira-semi-condensed-latin-600-normal.woff2","fonts/saira-semi-condensed-latin-700-normal.woff2","fonts/saira-stencil-one-latin-400-normal.woff2","assets/studio/longlight-logo-dark.png","assets/studio/longlight-logo-dark.svg","assets/studio/longlight-logo-light.png","assets/studio/longlight-logo-light.svg","lib/three.min.js"];
+const CACHE = "brn-shell-v1.9.0.0-45a1a18eb5", MEDIA = "brn-media-2bab1a38";
+const PRECACHE = ["index.html","manifest.webmanifest","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512-maskable.png","icons/icon-512.png","icons/icon.svg","fonts/golos-text-cyrillic-400-normal.woff2","fonts/golos-text-cyrillic-600-normal.woff2","fonts/golos-text-latin-400-normal.woff2","fonts/golos-text-latin-600-normal.woff2","fonts/golos-text-latin-700-normal.woff2","fonts/sofia-sans-condensed-latin-600-normal.woff2","fonts/sofia-sans-condensed-latin-800-normal.woff2","fonts/sofia-sans-condensed-latin-900-normal.woff2","assets/studio/longlight-logo-dark.png","assets/studio/longlight-logo-dark.svg","assets/studio/longlight-logo-light.png","assets/studio/longlight-logo-light.svg","assets/title-wide.webp","assets/title.webp","lib/three.min.js"];
 const BASE = new URL("./", self.location).pathname;
 self.addEventListener("install", e => {
   e.waitUntil((async () => {

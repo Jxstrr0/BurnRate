@@ -46,6 +46,7 @@ node build.js --check      # exit 1 if either is stale, a script block does not 
 node tools/sim-test.js     # sim invariants + banned-call scan (--brief prints the reference motors)
 node tools/balance-bot.js  # every contract delivered from its start design (about 2 min; an id filter runs fewer)
 node tools/make-icons.js   # re-render icons/ (Playwright; output committed)
+node tools/make-pictures.js # the start screen pictures and og.jpg, out of the game (Playwright; output committed)
 ```
 
 CI (`.github/workflows/ci.yml`) runs the first four on every PR (plus `node check-savecode.js` from stage 4). To play a
@@ -88,12 +89,20 @@ local copy: `python3 -m http.server` in the repo root. The service worker only r
 - Save code (stage 4): `BRN1:` + LZW-compressed JSON + checksum, the Scrapline/PEW shape. Players' codes are their
   personal data: decode locally only, never send or commit them.
 
-## Look ("Faded state-range", plan section 9.1)
+## Look ("Blockhouse console"; Kelbo picked it of three, 22 December 2026, 1.8.0.0)
 
-Light-first. Concrete greys, faded state green, stencil red, hazard amber, Cyrillic-style stencils from the old
-programme; the startup's own controls in graphite and cobalt. Measured traces red `#C8341E`, predicted blue `#1F5FA8`.
-Every colour is a token in `src/css/style.css`. Fonts: Saira Semi Condensed (UI), Saira Stencil One (signage), Martian
-Mono (readouts). Respect `prefers-reduced-motion`. Every text colour at least 4.5:1.
+The old range's control desk. Pale green enamel (`--ground` `#A9CDBE`, `--panel`), ivory keys and dials (`--card`
+`#F4F1E4`), near-black engraved lettering (`--ink`), square 5 px corners (`--r`). Keys have a side and go down when pressed
+(`.btn`). Red (`--accent` `#C62A1B`) is for the one main key on a screen (`.btn.pri`), what is picked, and faults; a list of
+jobs or purchases uses ivory keys. Predicted traces blue `--pred`, measured red `--meas`. Night shift (dark theme) is the
+same desk after dark. Every colour is a token at the top of `src/css/style.css`; text at least 4.5:1. Clay and purple are
+studio pieces only. Fonts: Sofia Sans Condensed (`--sign` names, `--mono` labels and numbers; it is narrow, so 14 px or
+more) and Golos Text (`--ui`, everything read; it has Cyrillic). Player text is plain and short, without em-dashes.
+Respect `prefers-reduced-motion`.
+
+The start screen and the link preview are frames of the real 3D stand: `node tools/make-pictures.js` writes
+`assets/title.webp`, `assets/title-wide.webp` and `og.jpg` (raise its `?v=` in `head.html` when it changes). The app icon,
+a nozzle on the red key, is `tools/make-icons.js`.
 
 ## Deploy
 

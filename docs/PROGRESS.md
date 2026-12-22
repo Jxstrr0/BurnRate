@@ -29,6 +29,12 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
+| After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
+
+## 1.7.6.3 — No blue in the night burst's smoke
+
+A case letting go at night left blue patches in the smoke. A puff could be more than fully solid (alpha above 1), which
+takes light away from the fireball behind it, orange first. Puffs now stop at 1 (`src/vis/stand3d.js`). Looks only.
 
 ## 1.7.6.2 — Made in Canada
 

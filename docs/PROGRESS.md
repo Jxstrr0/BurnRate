@@ -28,6 +28,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: one settings layout in every Longlight game | 1.7.4.0 | Done |
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
+| After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 

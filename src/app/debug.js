@@ -4,7 +4,7 @@
    anywhere in the game. */
 function debugPage(){
   const S=BURN_SIM,names=Object.keys(S.REF_DESIGNS);
-  const box=document.createElement("main");box.id="debug";box.className="concrete";
+  const box=document.createElement("main");box.id="debug";
   box.innerHTML=`<div class="stripe hazard" aria-hidden="true"></div>
   <p class="site">Debug bench · motor model ${esc(VERSION)}</p>
   <h2>Predicted firing</h2>

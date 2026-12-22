@@ -17,24 +17,23 @@ function strip(cv,o){
   let pTop=pPk*1.3;if(o.pLine>0&&o.pLine<pTop*1.7)pTop=Math.max(pTop,o.pLine*1.08);
   const pMax=nice(pTop/1e6),fMax=nice(fPk*1.3||1);
   const panels=[{y0:T,h:hP,max:pMax,unit:"MPa",col:k.pred,get:(s,i)=>s.p[i]/1e6},{y0:T+hP+gap,h:hF,max:fMax,unit:"thrust N",col:k.ink,get:(s,i)=>s.f[i]}];
-  c.font=`10px ${k.mono}`;c.lineWidth=1;
+  c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;
   for(const pn of panels){
     const Y=v=>pn.y0+pn.h-pn.h*v/pn.max;
     c.textBaseline="middle";
     const nd=divs(pn.max,pn.h<=90);
     for(let i=0;i<=nd;i++){const v=pn.max*i/nd,y=Math.round(Y(v))+.5;c.strokeStyle=k.line;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();
       c.fillStyle=k.muted;c.textAlign="right";c.fillText(fmtAxis(v,pn.max),L-5,y);}
-    c.font=`600 10px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText(pn.unit,L+4,pn.y0+10);c.font=`10px ${k.mono}`;
+    c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText(pn.unit,L+4,pn.y0+10);c.font=`600 12.5px ${k.mono}`;
     pn.Y=Y;}
   /* the case's burst rating on the pressure panel */
-  if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();
-    c.fillStyle=k.stencil;c.textAlign="right";c.textBaseline="alphabetic";c.fillText("case bursts",L+w-4,y-4);}
+  if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();}
   /* time axis */
   const tStep=nice(tMax/5);c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
   /* events and the failure mark */
   const vline=(t,col,label,dash)=>{const x=Math.round(X(t))+.5;c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.restore();
-    if(label){c.fillStyle=col;c.font=`600 10px ${k.mono}`;c.textAlign=x>L+w*0.7?"right":"left";c.textBaseline="alphabetic";c.fillText(label,x+(x>L+w*0.7?-4:4),T+hP+gap-4);c.font=`10px ${k.mono}`;}};
+    if(label){c.fillStyle=col;c.font=`800 12.5px ${k.mono}`;c.textAlign=x>L+w*0.7?"right":"left";c.textBaseline="alphabetic";c.fillText(label,x+(x>L+w*0.7?-4:4),T+hP+gap-4);c.font=`600 12.5px ${k.mono}`;}};
   const upto=o.upto==null?Infinity:o.upto;
   for(const e of o.events||[])if(e.t<=upto)vline(e.t,k.warn,e.label,[2,3]);
   if(o.mark&&o.mark.t<=upto)vline(o.mark.t,k.stencil,o.mark.label,[]);
@@ -48,6 +47,7 @@ function strip(cv,o){
     c.globalAlpha=0.85;trace(P,nP,pn,k.pred,1.5,Infinity);c.globalAlpha=1;
     const last=trace(M,nM,pn,k.meas,2.4,upto);
     if(o.now&&last>=0){const x=X(M.t[last]),y=Math.max(pn.y0,pn.Y(pn.get(M,last)));c.fillStyle=k.meas;c.beginPath();c.arc(x,y,3.5,0,7);c.fill();}}
+  if(o.pLine>0&&o.pLine/1e6<=pMax)rimText(c,k,"case bursts",L+w-4,panels[0].Y(o.pLine/1e6)-4,k.stencil);
   /* the tapped moment: a line, a dot on each trace (clamped into its panel), and the readout */
   if(o.cursor!=null){const t=o.cursor,x=X(t);c.save();c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.restore();
     for(const pn of panels)for(const[s,col]of[[P,k.pred],[M,k.meas]]){if(t>s.t[s.t.length-1])continue;const i=at(s,t),y=Math.max(pn.y0,Math.min(pn.y0+pn.h,pn.Y(pn.get(s,i))));

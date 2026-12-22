@@ -332,8 +332,8 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 
 /* ---- the report (app/report.js): an old range form, new data ---- */
 .rp{display:grid;gap:12px}
-.rp-form{position:relative;overflow:hidden;padding:4px 2px 0}
-.rp-form .ghost{position:absolute;right:-4px;top:30px;font:400 2.2rem/1 var(--mono);color:rgba(94,127,110,.11);pointer-events:none;white-space:nowrap}
+.rp-form{position:relative;overflow:hidden;padding:4px 2px 8px}
+.rp-form .ghost{position:absolute;right:-4px;top:4px;font:600 1.5rem/1 var(--ui);color:rgba(94,127,110,.11);pointer-events:none;white-space:nowrap}
 .rp-form .site{font:600 .9rem/1.3 var(--mono);color:var(--stateD)}
 .rp-form h2{font-weight:400;font-size:1.7rem;margin:4px 0 2px}.rp-form h2 .mono{font-size:.8rem;color:var(--muted)}
 .rp-meta{color:var(--muted);margin:0 0 10px}
@@ -2300,7 +2300,7 @@ const BURN_VIS=(()=>{"use strict";const VIS={};
    fit(cv, h, fix) sizes a canvas to its CSS width at the screen's pixel ratio (capped at 2) and returns {c, W, H}; fix =
    {W, dpr} draws at a set size instead (the share card's offscreen chart);
    tokens() reads the colour and font tokens; nice(v) rounds an axis maximum up to 1, 2, 2.5 or 5 x 10^k; divs(max) picks a
-   gridline count that keeps every axis label a round number. */
+   gridline count that keeps every axis label a round number; rimText() writes a label over a trace. */
 function fit(cv,h,fix){
   const dpr=fix?fix.dpr:Math.min(2,window.devicePixelRatio||1),W=fix?fix.W:Math.max(200,cv.clientWidth||320),H=Math.round(h(W));
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
@@ -2314,6 +2314,8 @@ function nice(v){if(!(v>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(v)
 /* how many gridlines to split an axis into so every label is a round number (5 -> 5 steps of 1, 2.5 -> 5 of 0.5, 2 -> 4 of 0.5) */
 function divs(max,few){const opts=few?[2,1]:[4,5,2];return opts.find(n=>Math.abs(Math.round(max/n*10)-max/n*10)<1e-9)||opts[0];}
 function fmtAxis(v,max){return max<4?v.toFixed(1):max<20&&v%1?v.toFixed(1):v.toFixed(0);}
+/* a label over a trace, right-aligned, with a rim of the card's colour so the line behind doesn't run through the letters */
+function rimText(c,k,text,x,y,col){c.save();c.textAlign="right";c.textBaseline="alphabetic";c.lineJoin="round";c.lineWidth=4;c.strokeStyle=k.card;c.strokeText(text,x,y);c.fillStyle=col;c.fillText(text,x,y);c.restore();}
 Object.assign(VIS,{fit,tokens,nice,divs});
 /* ===================== vis/chart.js: the predicted curves (plan section 9.3) =====================
    curves(cv, run, o) draws chamber pressure (left scale, MPa, the predicted blue) and thrust (right scale, N, graphite)
@@ -2341,7 +2343,7 @@ function curves(cv,run,o){
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-6);
   /* reference lines: case yield (stencil red, dashed) and the grade's stable minimum (dotted) */
   const ref=(p,col,dash,label)=>{if(!(p>0)||p/1e6>pMax*1.02)return;const y=Yp(p);c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;
-    c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();c.fillStyle=col;c.textAlign="right";c.fillText(label,L+w-4,y-4);};
+    c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();tags.push([label,y-4,col]);},tags=[];
   ref(o.pYield,k.stencil,[6,4],"case yield");ref(o.pMin,k.warn,[2,3],"stable minimum");
   /* the scatter band (behind the traces), clipped to the plot, and the failed motors' crosses */
   if(o.band){const B=o.band,nb=B.t.length,area=(lo,hi,Y,col,al)=>{c.save();c.beginPath();c.rect(L,T,w,h);c.clip();c.globalAlpha=al;c.fillStyle=col;c.beginPath();
@@ -2352,6 +2354,7 @@ function curves(cv,run,o){
   const line=(arr,Y,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
     let lx=-9;for(let i=0;i<n;i++){const x=X(run.t[i]);if(i&&i<n-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
   line(run.f,Yf,k.ink,1.5);line(run.p,Yp,k.pred,2.5);
+  for(const[label,y,col]of tags)rimText(c,k,label,L+w-4,y,col);
   if(o.cursor!=null){const i=at(run,o.cursor),x=X(run.t[i]);c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+h);c.stroke();c.setLineDash([]);
     for(const[y,col]of[[Yf(run.f[i]),k.ink],[Yp(run.p[i]),k.pred]]){c.fillStyle=k.card;c.beginPath();c.arc(x,y,4.5,0,7);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();}
     if(o.readout)readoutBox(c,k,o.readout,x,L,T,w,h,o.port);}
@@ -2495,8 +2498,7 @@ function strip(cv,o){
     c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText(pn.unit,L+4,pn.y0+10);c.font=`600 12.5px ${k.mono}`;
     pn.Y=Y;}
   /* the case's burst rating on the pressure panel */
-  if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();
-    c.fillStyle=k.stencil;c.textAlign="right";c.textBaseline="alphabetic";c.fillText("case bursts",L+w-4,y-4);}
+  if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();}
   /* time axis */
   const tStep=nice(tMax/5);c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";
   for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
@@ -2516,6 +2518,7 @@ function strip(cv,o){
     c.globalAlpha=0.85;trace(P,nP,pn,k.pred,1.5,Infinity);c.globalAlpha=1;
     const last=trace(M,nM,pn,k.meas,2.4,upto);
     if(o.now&&last>=0){const x=X(M.t[last]),y=Math.max(pn.y0,pn.Y(pn.get(M,last)));c.fillStyle=k.meas;c.beginPath();c.arc(x,y,3.5,0,7);c.fill();}}
+  if(o.pLine>0&&o.pLine/1e6<=pMax)rimText(c,k,"case bursts",L+w-4,panels[0].Y(o.pLine/1e6)-4,k.stencil);
   /* the tapped moment: a line, a dot on each trace (clamped into its panel), and the readout */
   if(o.cursor!=null){const t=o.cursor,x=X(t);c.save();c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.restore();
     for(const pn of panels)for(const[s,col]of[[P,k.pred],[M,k.meas]]){if(t>s.t[s.t.length-1])continue;const i=at(s,t),y=Math.max(pn.y0,Math.min(pn.y0+pn.h,pn.Y(pn.get(s,i))));
@@ -6345,9 +6348,9 @@ async function drawShareCard(L){
   /* the header: where, what, which report; the stamp on the right */
   const L0=X0+P,R0=X0+W-P;
   const where=f.flight?"Launch rail":BURN_SIM.STANDS[c.stand].name;
-  text(`AQSOR RANGE · SITE 41 · ${where.toUpperCase()}`,L0,Y0+38,`9px ${mono}`,k.muted);
+  text(`AQSOR RANGE · SITE 41 · ${where.toUpperCase()}`,L0,Y0+38,`12.2px ${mono}`,k.muted);
   text("Motor data sheet",L0,Y0+68,`26px ${sign}`,k.ink);
-  text(`${f.flight?"Flight":"Range"} report No. ${I.no} · ${BURN_SIM.SLOTS[L.slot].name.toLowerCase()} · ${degC(I.tG)} grain`,L0,Y0+86,`9px ${mono}`,k.muted);
+  text(`${f.flight?"Flight":"Range"} report No. ${I.no} · ${BURN_SIM.SLOTS[L.slot].name.toLowerCase()} · ${degC(I.tG)} grain`,L0,Y0+86,`12.2px ${mono}`,k.muted);
   /* the stamp, shrunk to fit beside the title (a lot's is longer) */
   const st=I.stamp.toUpperCase();x.font=`20px ${sign}`;const fs=Math.min(20,20*150/x.measureText(st).width);x.font=`${fs.toFixed(1)}px ${sign}`;const sw=x.measureText(st).width+22;
   x.save();x.translate(R0-sw/2-6,Y0+56);x.rotate(-4*Math.PI/180);
@@ -6382,23 +6385,23 @@ async function drawShareCard(L){
   const colW=(R0-L0)/3;
   nums.forEach(([lab,v,p,u],i)=>{const nx=L0+(i%3)*colW,ny=numsTop+20+Math.floor(i/3)*52;
     text(lab,nx,ny,`10px ${ui}`,k.muted);
-    text(v,nx,ny+22,`600 19px ${mono}`,k.ink);text(u,nx+x.measureText(v).width+4,ny+22,`10px ${mono}`,k.muted);
-    if(p!=null)text(`pred ${p}`,nx,ny+35,`9px ${mono}`,k.pred);});
+    text(v,nx,ny+22,`600 19px ${mono}`,k.ink);text(u,nx+x.measureText(v).width+4,ny+22,`13px ${mono}`,k.muted);
+    if(p!=null)text(`pred ${p}`,nx,ny+35,`12.2px ${mono}`,k.pred);});
   /* the client's spec, two to a row: the band and what the motor did */
   rule(specTop);
-  text(LT?`THE CLIENT'S SPEC · LOT OF ${LT.fires.length}, ${LT.fires.length-LT.gl.fails} PASSED`:"THE CLIENT'S SPEC",L0,specTop+18,`600 9px ${mono}`,k.muted);
+  text(LT?`THE CLIENT'S SPEC · LOT OF ${LT.fires.length}, ${LT.fires.length-LT.gl.fails} PASSED`:"THE CLIENT'S SPEC",L0,specTop+18,`600 12.2px ${mono}`,k.muted);
   const half=(R0-L0)/2;
   checks.forEach((ck,i)=>{const sx=L0+(i%2)*half,sy=specTop+38+Math.floor(i/2)*18,right=sx+half-(i%2?0:14);
-    text(ck.ok?"✓":"✗",sx,sy,`600 11px ${mono}`,ck.ok?good:k.stencil);
+    text(ck.ok?"✓":"✗",sx,sy,`600 13px ${mono}`,ck.ok?good:k.stencil);
     text(ck.info.name,sx+15,sy,`11px ${ui}`,k.ink);const nw=x.measureText(ck.info.name).width;
-    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`9px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
-    text(r,right,sy,`9px ${mono}`,k.muted,"right");});
+    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
+    text(r,right,sy,`12.2px ${mono}`,k.muted,"right");});
   /* the RSO signs it; the game's name and address at the foot */
   q.forEach((t,i)=>text(t,L0,yQ-(q.length-1-i)*15,`12px ${ui}`,k.ink));
   text("R. Abenov, RSO",R0,yQ,`600 11px ${ui}`,stateD,"right");
   rule(Y0+H-40);
   text("BURN RATE",L0,Y0+H-16,`18px ${sign}`,k.ink);
-  text("burnrate.longlight.games",R0,Y0+H-17,`10px ${mono}`,k.muted,"right");
+  text("burnrate.longlight.games",R0,Y0+H-17,`13px ${mono}`,k.muted,"right");
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
   return{blob,name:`burnrate-${ms.designation}-${I.no}.png`.replace(/[^\w.-]+/g,"-")};}
 /* the sheet: the picture, Share (when the phone can share files) and Save picture */

@@ -31,7 +31,7 @@ function controls(tab,d){
   const room=Math.max(1.5,(od-d.grain.coreD)/2-S.TUNING.lsWebMin),gs=d.grain.shape;
   if(tab==="grain")return[
     {f:"grain.prop",type:"pick",label:"Propellant grade",g:"grade",items:S.PROPELLANTS,
-      sub:p=>`${p.rRef} mm/s at 5 MPa · n ${p.n.toFixed(2)} · ${p.rho} kg/m³ · c* ${p.cStar} m/s`},
+      sub:p=>`${p.note} ${p.rRef} mm/s at 5 MPa · n ${p.n.toFixed(2)} · ${p.rho} kg/m³ · c* ${p.cStar} m/s`},
     {f:"grain.shape",type:"pick",label:"Grain shape",g:"shape",items:S.GRAIN_SHAPES,sub:x=>x.note},
     {f:"grain.segs",type:"step",label:cored?"Segments":"Grain pieces",g:"segments",min:1,max:12},
     {f:"grain.segLen",type:"slide",label:cored?"Segment length":"Piece length",g:"web",unit:"mm",min:10,max:Math.max(60,Math.round(d.case.id*5)),step:1},

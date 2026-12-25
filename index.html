@@ -234,7 +234,7 @@ input[type=range]{touch-action:pan-y}
 .dz-tabs{display:flex;margin:4px -12px 0;border-top:1px solid var(--line)}
 .dz-tabs button{flex:1;min-height:44px;border:0;background:none;font:600 .95rem var(--ui);color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
 .dz-tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
-.dz-panel{padding:14px 14px calc(50vh + var(--safeB));display:grid;gap:18px}   /* room to scroll the last control up under the sticky top */
+.dz-panel{padding:14px 14px calc(130px + var(--safeB));display:grid;gap:18px}   /* the last control clears the bottom bar, and the page stops there */
 .ctl{border:0;margin:0;padding:0;min-width:0;border-radius:var(--r);transition:box-shadow .3s}
 .ctl legend,.ctl-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600;margin-bottom:6px;padding:0;width:100%}
 .ctl .val{font-weight:600;color:var(--accentD);font-size:.85rem}
@@ -3891,7 +3891,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.0.2";
+const VERSION="1.9.0.3";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4754,7 +4754,7 @@ function controls(tab,d){
   const room=Math.max(1.5,(od-d.grain.coreD)/2-S.TUNING.lsWebMin),gs=d.grain.shape;
   if(tab==="grain")return[
     {f:"grain.prop",type:"pick",label:"Propellant grade",g:"grade",items:S.PROPELLANTS,
-      sub:p=>`${p.rRef} mm/s at 5 MPa · n ${p.n.toFixed(2)} · ${p.rho} kg/m³ · c* ${p.cStar} m/s`},
+      sub:p=>`${p.note} ${p.rRef} mm/s at 5 MPa · n ${p.n.toFixed(2)} · ${p.rho} kg/m³ · c* ${p.cStar} m/s`},
     {f:"grain.shape",type:"pick",label:"Grain shape",g:"shape",items:S.GRAIN_SHAPES,sub:x=>x.note},
     {f:"grain.segs",type:"step",label:cored?"Segments":"Grain pieces",g:"segments",min:1,max:12},
     {f:"grain.segLen",type:"slide",label:cored?"Segment length":"Piece length",g:"web",unit:"mm",min:10,max:Math.max(60,Math.round(d.case.id*5)),step:1},

@@ -92,7 +92,7 @@ function renderBoard(){
   let h=`<section class="card bd-status"><div class="bd-who"><b class="sign">${esc(car.name)}</b><span class="hint">Tier ${car.tier}</span></div>
     <dl class="bd-nums"><div><dt>Day</dt><dd class="mono">${car.day}</dd></div><div><dt>Money</dt><dd class="mono ${car.money<0?"crit":""}">${fmtCr(car.money)}</dd></div>
     <div><dt><button type="button" class="gl" data-g="reputation">Reputation</button></dt><dd class="mono">${car.rep}</dd></div></dl>
-    <div class="row"><button type="button" class="btn sm" id="bdLog">Logbook</button><button type="button" class="btn sm" id="bdFac">Facilities</button><button type="button" class="btn sm" id="bdSaves">Saves</button></div></section>`;
+    <div class="row"><button type="button" class="btn sm" id="bdLog">Logbook</button><button type="button" class="btn sm" id="bdFac">Facilities</button><button type="button" class="btn sm" id="bdSaves">Saves</button></div>${nextLease(car)}</section>`;
   if(car.won&&!car.wonSeen)h+=wonCard(car);
   if(broke)h+=`<section class="card broke"><h3 class="sign">Out of money</h3><p>The bank has stopped lending: not even the smallest motor on your stand can be paid for. Restart tier ${car.tier} with ${fmtCr(S_.CAREER.startMoney[car.tier])} (your jobs in hand are dropped; reputation, facilities and finished work stay), or start a new career.</p>
     <div class="row"><button type="button" class="btn pri" id="bdRestart">Restart tier ${car.tier}</button><button type="button" class="btn" id="bdNew">New career</button></div></section>`;
@@ -123,6 +123,13 @@ function initBoard(){
       if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
   $("lgBack").addEventListener("click",openBoard);
   $("lgList").addEventListener("click",e=>{const b=e.target.closest("[data-log]");if(!b)return;const en=S.career.log.find(x=>x.no===+b.dataset.log);if(en)replayFiring(en);});}
+
+/* the next tier's lease, under the numbers it needs, so the reputation has something to be for ("" once every tier is open) */
+function nextLease(car){
+  const F=BURN_SIM.FACILITIES,id=Object.keys(F).find(k=>F[k].give.tier&&!BURN_SIM.owns(car,k));if(!id)return"";
+  const f=F[id],ready=!BURN_SIM.canBuy(car,id);
+  return`<p class="hint">${ready?`You can afford the <b>${esc(f.name)}</b> now. It's under Facilities.`
+    :`Next: the <b>${esc(f.name)}</b>, for reputation ${f.need} and ${fmtCr(f.cost).replace(/ /g,"\u00a0")}. It opens tier ${f.give.tier} jobs and parts.`}</p>`;}
 
 /* ---- facilities ---- */
 function facilitiesSheet(){

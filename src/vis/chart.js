@@ -4,13 +4,15 @@
    stable minimum, dotted), cursor (s: a scrub line with dots on both traces), band ({t, pLo, pHi, fLo, fHi}: the scatter
    predictor's spread, shaded under each trace) and fails ([{t, p}]: where scatter motors failed, red crosses), readout
    (lines of text for the cursor, drawn in a box beside it), port ((ctx, x, y, size, tokens) => draws the end view at the cursor,
-   in the readout's box). Hand-rolled Canvas 2D, no chart library. Returns the plot's geometry {L, w, tMax} so a tap can be
+   in the readout's box), was (an earlier run: the curves from before the last change, dashed and on the same scales, so the
+   move shows). Hand-rolled Canvas 2D, no chart library. Returns the plot's geometry {L, w, tMax} so a tap can be
    turned into a time. */
 function curves(cv,run,o){
   o=o||{};
   const{c,W,H}=fit(cv,o.h||(w=>Math.min(w*0.5,260))),k=tokens();
-  const L=36,R=42,T=12,B=22,w=W-L-R,h=H-T-B,n=run.t.length,tMax=run.t[n-1]*1.04;
+  const L=36,R=42,T=12,B=22,w=W-L-R,h=H-T-B,n=run.t.length,was=o.was,tMax=Math.max(run.t[n-1],was?was.t[was.t.length-1]:0)*1.04;
   let pPk=0,fPk=0;for(let i=0;i<n;i++){if(run.p[i]>pPk)pPk=run.p[i];if(run.f[i]>fPk)fPk=run.f[i];}
+  if(was)for(let i=0;i<was.t.length;i++){if(was.p[i]>pPk)pPk=was.p[i];if(was.f[i]>fPk)fPk=was.f[i];}
   const pMax=nice(pPk/1e6*1.12),nd=divs(pMax),fMax=nice(fPk*1.12/nd)*nd,X=t=>L+w*t/tMax,Yp=p=>T+h-h*Math.min(1.04,p/1e6/pMax),Yf=f=>T+h-h*Math.min(1.04,f/fMax);
   c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
   /* the thrust scale shares the pressure scale's gridlines (nd of them), each a round step */
@@ -32,9 +34,11 @@ function curves(cv,run,o){
     area(B.fLo,B.fHi,Yf,k.ink,0.13);area(B.pLo,B.pHi,Yp,k.pred,0.22);}
   if(o.fails&&o.fails.length){c.save();c.strokeStyle=k.stencil;c.lineWidth=1.75;
     for(const q of o.fails){const x=Math.min(L+w-4,X(q.t)),y=Math.max(T+4,Yp(q.p||0));c.beginPath();c.moveTo(x-3.5,y-3.5);c.lineTo(x+3.5,y+3.5);c.moveTo(x+3.5,y-3.5);c.lineTo(x-3.5,y+3.5);c.stroke();}c.restore();}
-  const line=(arr,Y,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
-    let lx=-9;for(let i=0;i<n;i++){const x=X(run.t[i]);if(i&&i<n-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
-  line(run.f,Yf,k.ink,1.5);line(run.p,Yp,k.pred,2.5);
+  const line=(s,key,Y,col,wd)=>{const arr=s[key],m=s.t.length;c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
+    let lx=-9;for(let i=0;i<m;i++){const x=X(s.t[i]);if(i&&i<m-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
+  if(was){c.save();c.globalAlpha=0.6;c.setLineDash([4,3]);line(was,"f",Yf,k.ink,1);line(was,"p",Yp,k.pred,1.5);c.restore();
+    c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";c.fillText("dashed: before",L+w/2,T+9);}
+  line(run,"f",Yf,k.ink,1.5);line(run,"p",Yp,k.pred,2.5);
   for(const[label,y,col]of tags)rimText(c,k,label,L+w-4,y,col);
   if(o.cursor!=null){const i=at(run,o.cursor),x=X(run.t[i]);c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+h);c.stroke();c.setLineDash([]);
     for(const[y,col]of[[Yf(run.f[i]),k.ink],[Yp(run.p[i]),k.pred]]){c.fillStyle=k.card;c.beginPath();c.arc(x,y,4.5,0,7);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();}

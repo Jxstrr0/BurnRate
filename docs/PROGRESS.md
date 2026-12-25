@@ -29,6 +29,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
 | After 1.0: chart times that add up, labels that don't overlap | 1.9.0.4 | Done |
 | After 1.0: the grades in plain words, no blank page under the bench | 1.9.0.3 | Done |
 | After 1.0: scrolling over a slider leaves the motor alone | 1.9.0.2 | Done |
@@ -36,6 +37,17 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.0: See what a control does
+
+The playtest's main question was whether a new player can explain the curve after ten minutes. They couldn't, for two
+reasons. The chart rescales as you drag, so the curve looked the same while the pressure went from 2 to 10 MPa. And the
+bottom bar said a number was wrong but not what the job asks for, so you dragged until the cross became a tick.
+
+- The curves from before a change stay on the chart, dashed, on the same scales, until you touch another control
+  (`DZ.was`, `was` in `src/vis/chart.js`). A whole drag, or several taps on one button, counts as one change. Undo,
+  Reset and a new job clear them.
+- A spec that misses shows its target beside it in the bottom bar: "avg 139 → 180–280" (`bandShort`, `src/app/game.js`).
 
 ## 1.9.0.4: Chart times that add up
 

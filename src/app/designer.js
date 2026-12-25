@@ -13,7 +13,7 @@ const DRAG_STEPS=110;
 /* the live view's height: room for the controls below matters more than a tall chart on a short phone */
 const VIEW_H=w=>Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
 const DZ={d:null,tab:"grain",view:"curves",scrub:0.5,res:null,fl:null,raf:0,fast:null,inited:false,tGrain:20,predSlot:"ref",geom:null,insp:false,inspT:0,
-  hist:[],histKey:null,dragSnap:null};
+  hist:[],histKey:null,dragSnap:null,was:null};   // was: {f, run}, the curves from before the last change
 const HOLD_MS=380,HOLD_STEP=60;   // holding a slider's - or + button
 const INSP_HOLD=2500;   // ms the chart's readout stays up after the finger lifts
 const TABS=[["grain","Grain"],["nozzle","Nozzle"],["case","Case"],["igniter","Igniter"]];
@@ -162,6 +162,8 @@ function drawRocket(){
     ${inCareer()?row("airframe","Rocket build",fmtCr(cost)):""}</table>`;}
 function change(f,v,fast){
   if(DZ.dragSnap==null)DZ.dragSnap=snapNow();   // a slider drag is one step to undo: the motor from before the finger went down
+  /* the chart keeps the old curves, dashed, until another control is touched: a drag, or a few taps on one + , reads as one move */
+  if(!DZ.was||DZ.was.f!==f)DZ.was=DZ.res&&DZ.res.ok?{f,run:DZ.res.run}:null;
   setF(DZ.d,f,v);clampDesign(DZ.d);schedule(fast);
   if(!fast){remember(DZ.dragSnap);DZ.dragSnap=null;save();}}
 
@@ -177,7 +179,7 @@ const snapNow=()=>JSON.stringify(DZ.d);
 function remember(before){if(before==null||before===snapNow())return;DZ.hist.push(before);if(DZ.hist.length>UNDO_MAX)DZ.hist.shift();drawUndo();}
 function drawUndo(){const b=$("dzUndo");if(b)b.disabled=!DZ.hist.length;}
 /* swap the bench to another motor (a reference, a reset, an undo) and redraw */
-function benchSwap(d){DZ.dragSnap=null;BURN_SIM.normDesign(d);fitAirframe(d);setDesign(d);renderPanel();schedule(false);}
+function benchSwap(d){DZ.dragSnap=DZ.was=null;BURN_SIM.normDesign(d);fitAirframe(d);setDesign(d);renderPanel();schedule(false);}
 function undo(){const s=DZ.hist.pop();if(s==null)return;benchSwap(JSON.parse(s));drawUndo();toast(DZ.hist.length?`Undone · ${DZ.hist.length} more to undo`:"Undone");}
 function resetDesign(){
   const c=GAME.contract,d=c?startDesign(c):clone(BURN_SIM.DEFAULT_DESIGN);BURN_SIM.normDesign(d);fitAirframe(d);
@@ -220,7 +222,7 @@ function drawView(){
     const ins=DZ.insp?{readout:[`t ${run.t[i].toFixed(2)} s`,`${(run.p[i]/1e6).toFixed(2)} MPa`,`${Math.round(run.f[i])} N`,`Kn ${Math.round(run.kn[i])}`,
       `burning ${(run.kn[i]*run.at[i]*1e4).toFixed(run.kn[i]*run.at[i]*1e4<100?1:0)} cm²`,`web ${Math.min(100,Math.round(run.x[i]/run.web*100))}% gone`],
       port:(c,x,y,s,k)=>BURN_VIS.endView(c,m,run.x[i],x+s/2,y+s/2,s,k)}:{};
-    DZ.geom=BURN_VIS.curves($("dzCv"),run,Object.assign({h:VIEW_H,pYield:m.pYield,pMin:m.prop.pMin*1e6,cursor:run.t[i]},scatterDraw()||{},ins));}
+    DZ.geom=BURN_VIS.curves($("dzCv"),run,Object.assign({h:VIEW_H,pYield:m.pYield,pMin:m.prop.pMin*1e6,cursor:run.t[i],was:DZ.was&&DZ.was.run},scatterDraw()||{},ins));}
   else{BURN_VIS.section($("dzCv"),m,run.x[i],info,VIEW_H);}
   $("dzScrubV").textContent=info.slice(0,2).join(" · ");
   $("dzCv").setAttribute("aria-label",DZ.view==="curves"?`Predicted pressure and thrust. Peak ${(r.sum.Pmax/1e6).toFixed(2)} MPa, average thrust ${Math.round(r.sum.Fav)} N over ${r.sum.tb.toFixed(2)} s.`
@@ -356,7 +358,7 @@ function openDesigner(){
   if(isFlight()&&!BURN_SIM.airframeOf(DZ.d)){fitAirframe(DZ.d);save();}
   /* the undo list belongs to one bench: coming back from the stand keeps it, another job starts it fresh */
   if(DZ.histKey!==histKey()){DZ.hist=[];DZ.histKey=histKey();}
-  DZ.dragSnap=null;
+  DZ.dragSnap=DZ.was=null;
   renderTabs();showScreen("design");renderPanel();setView(DZ.view);
   $("dzScrub").value=Math.round(DZ.scrub*1000);
   DZ.res=null;DZ.fl=null;schedule(false);coachBench();

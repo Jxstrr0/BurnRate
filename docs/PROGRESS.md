@@ -29,6 +29,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: the backup reminder waits and covers no button | 1.9.1.2 | Done |
 | After 1.0: the work orders name the next lease | 1.9.1.1 | Done |
 | After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
 | After 1.0: chart times that add up, labels that don't overlap | 1.9.0.4 | Done |
@@ -38,6 +39,12 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.2: The backup reminder waits
+
+"No backup yet" came up on range day 4 and could sit on **To the stand** for 20 seconds. It now waits for four jobs
+delivered, or day 15, and is a row above the work orders instead of a floating bar. It covers nothing and stays until
+**Saves**, **Later** or a backup (`buRemind`, `src/app/savecode.js`). Saves and backups themselves are unchanged.
 
 ## 1.9.1.1: What the reputation is for
 

@@ -429,10 +429,8 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 .fld input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--ink);word-break:break-all;resize:vertical}
 .buerr{color:var(--crit);min-height:1.2em}
-#bkBar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--safeB));display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);
-  border-radius:var(--r);padding:8px 8px 8px 14px;box-shadow:var(--shadow);z-index:60;transform:translateY(160%);transition:transform .25s;max-width:520px;margin:0 auto}
-#bkBar.on{transform:none}#bkBar span{flex:1;font-size:.9rem}
-@media (prefers-reduced-motion:reduce){#bkBar{transition:none}}
+#bkBar{display:none;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 8px 8px 14px;margin:0 0 12px}
+#bkBar.on{display:flex}#bkBar span{flex:1;font-size:.9rem}
 
 /* ---- coach cards (app/coach.js): a card over the bottom of the screen, a ring on what it talks about ---- */
 .coach{position:fixed;left:12px;right:12px;bottom:16px;z-index:50;max-width:520px;margin:0 auto;border-left:4px solid var(--hazard);padding:12px 14px}
@@ -3901,7 +3899,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.1.1";
+const VERSION="1.9.1.2";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4404,9 +4402,9 @@ function buRestore(text,err){
                    (iPhone: "Save to Files", also from the Home Screen app), else a normal download.
      buFileLoad()  reads a backup file and runs it through the Restore sheet, so the same checks and the same confirm happen.
    S.lastBackup = when the last backup was taken (a code copied or a file saved). It rides in the save (brn-save), so no new
-   localStorage key; a restore keeps whichever time is newer. buRemind() shows a quiet bar (once per session, at a calm
-   moment) when there is real progress and no backup in BU_REMIND_DAYS days. Nothing here touches anything outside brn-. */
-const BU_REMIND_DAYS=14,BU_FILE_MAX=4e6;
+   localStorage key; a restore keeps whichever time is newer. buRemind() shows a row on the work orders (once per
+   session) when there is real progress and no backup in BU_REMIND_DAYS days. Nothing here touches anything outside brn-. */
+const BU_REMIND_DAYS=14,BU_REMIND_JOBS=4,BU_REMIND_DAY=15,BU_FILE_MAX=4e6;
 let buPersistAsked=false,buReminded=false;
 /* a motor is on the stand (the countdown or the burn): no restores, no reminder */
 function buFiring(){return typeof FR!=="undefined"&&(FR.phase==="count"||FR.phase==="burn");}
@@ -4448,29 +4446,27 @@ async function buFileRead(inp){const f=inp.files&&inp.files[0];inp.value="";if(!
   text=String(text).trim();
   buRestoreOpen();$("codeIn").value=text;
   buRestore(text||"\u0000",$("codeErr"));}
-/* the reminder: real progress and no backup in BU_REMIND_DAYS days. Once per session, never over a firing or a sheet;
-   it tries again later if busy. */
+/* the reminder: a few jobs delivered (or a good few range days) and no backup in BU_REMIND_DAYS days. Once per session,
+   as the work orders open (openBoard, app/career.js): a row above the list, so it covers no button, there until answered. */
+function buWorthIt(){const c=S&&S.career;return!!c&&(Object.keys(c.done||{}).length>=BU_REMIND_JOBS||(+c.day||1)>=BU_REMIND_DAY);}
 function buRemindDue(){if(typeof clFresh==="function"&&clFresh(BU_REMIND_DAYS))return false;   // cloud backup on and recent (app/cloud.js)
-  return buProgress()&&(!buNum(S.lastBackup)||!S.lastBackup||Date.now()-S.lastBackup>=BU_REMIND_DAYS*864e5);}
+  return buWorthIt()&&(!buNum(S.lastBackup)||!S.lastBackup||Date.now()-S.lastBackup>=BU_REMIND_DAYS*864e5);}
 function buBusy(){return buFiring()||sheetOn()||!!document.querySelector("#pwaBar.on");}
-function buRemind(tries){if(buReminded||!buRemindDue())return;
-  if(buBusy()){if((tries|0)<20)setTimeout(()=>buRemind((tries|0)+1),30000);return;}
+function buRemind(){if(buReminded||!buRemindDue()||buBusy())return;
   buReminded=true;
   let bar=$("bkBar");
   if(!bar){bar=document.createElement("div");bar.id="bkBar";bar.setAttribute("role","status");
     bar.innerHTML='<span id="bkBarTxt"></span><button type="button" class="btn sm pri" id="bkBarGo">Saves</button><button type="button" class="pwalater" id="bkBarLater" aria-label="Dismiss the backup reminder">Later</button>';
-    ($("app")||document.body).appendChild(bar);
+    $("bdList").before(bar);
     $("bkBarLater").addEventListener("click",buRemindHide);
     $("bkBarGo").addEventListener("click",()=>{buRemindHide();if(buBusy())return;savesSheet();});}
   const d=buNum(S.lastBackup)&&S.lastBackup>0?Math.floor((Date.now()-S.lastBackup)/864e5):-1;
   $("bkBarTxt").textContent=d<0?"No backup yet. Keep a copy off this phone.":`Last backup ${d} days ago. Time for a fresh one.`;
-  requestAnimationFrame(()=>bar.classList.add("on"));
-  clearTimeout(buRemind.t);buRemind.t=setTimeout(buRemindHide,20000);}
+  bar.classList.add("on");}
 function buRemindHide(){const b=typeof document!=="undefined"&&document.getElementById("bkBar");if(b)b.classList.remove("on");}
 if(typeof document!=="undefined"){   // (check-savecode.js loads this file in node, with no page)
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-bu]");if(!b)return;
-    const k=b.dataset.bu;if(k==="backup")buBackupOpen();else if(k==="restore")buRestoreOpen();else if(k==="file")buFileSave();else if(k==="load")buFileLoad();});
-  window.addEventListener("load",()=>setTimeout(buRemind,4000));}
+    const k=b.dataset.bu;if(k==="backup")buBackupOpen();else if(k==="restore")buRestoreOpen();else if(k==="file")buFileSave();else if(k==="load")buFileLoad();});}
 
 /* ===================== CLOUD BACKUP (1.7.3.0) =====================
    A copy of the backup code (app/savecode.js, the same BRN1: text Back up gives) kept online, so a career survives a lost
@@ -5440,7 +5436,7 @@ function newCareerSheet(){
     closeSheet();renderTitle();if(firstWanted()){firstStart(true);return;}openBoard();toast(`${name} signs the lease on Stand 3.`);});}
 
 /* ---- the board ---- */
-function openBoard(){GAME.contract=null;renderBoard();showScreen("board");coachBoard();}
+function openBoard(){GAME.contract=null;renderBoard();showScreen("board");buRemind();coachBoard();}
 function dueText(car,job){const left=job.due-car.day;
   if(left>1)return`${left} range days left`;if(left===1)return"due tomorrow";if(left===0)return"due today";
   const ls=BURN_SIM.lateShare(job,car.day);return`${ls.late} day${ls.late>1?"s":""} late · pay ${Math.round(ls.mul*100)}%`;}

@@ -16,6 +16,8 @@ function nice(v){if(!(v>0))return 1;const e=Math.pow(10,Math.floor(Math.log10(v)
 /* how many gridlines to split an axis into so every label is a round number (5 -> 5 steps of 1, 2.5 -> 5 of 0.5, 2 -> 4 of 0.5) */
 function divs(max,few){const opts=few?[2,1]:[4,5,2];return opts.find(n=>Math.abs(Math.round(max/n*10)-max/n*10)<1e-9)||opts[0];}
 function fmtAxis(v,max){return max<4?v.toFixed(1):max<20&&v%1?v.toFixed(1):v.toFixed(0);}
+/* a time label: a tenth when the step isn't whole seconds (0, 2.5, 5.0), and " s" on the zero */
+function fmtTime(t,step){return t.toFixed(step%1?1:0)+(t?"":" s");}
 /* a label over a trace, right-aligned, with a rim of the card's colour so the line behind doesn't run through the letters */
 function rimText(c,k,text,x,y,col){c.save();c.textAlign="right";c.textBaseline="alphabetic";c.lineJoin="round";c.lineWidth=4;c.strokeStyle=k.card;c.strokeText(text,x,y);c.fillStyle=col;c.fillText(text,x,y);c.restore();}
 Object.assign(VIS,{fit,tokens,nice,divs});

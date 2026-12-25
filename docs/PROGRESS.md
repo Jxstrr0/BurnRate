@@ -29,12 +29,19 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: chart times that add up, labels that don't overlap | 1.9.0.4 | Done |
 | After 1.0: the grades in plain words, no blank page under the bench | 1.9.0.3 | Done |
 | After 1.0: scrolling over a slider leaves the motor alone | 1.9.0.2 | Done |
 | After 1.0: small-phone tidy-up (tile numbers, tabs, chart lettering) | 1.9.0.1 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.0.4: Chart times that add up
+
+On a burn of about ten seconds the time axis read 3, 5, 8, 10, because steps of 2.5 seconds were rounded to whole ones.
+They read 2.5, 5.0, 7.5, 10.0 now, on all three charts (`fmtTime`, `src/vis/canvas.js`). The "void" and "burn-through"
+labels on a firing no longer print over each other (`src/vis/strip.js`).
 
 ## 1.9.0.3: The grades say what they do
 

@@ -18,7 +18,7 @@ function altitude(cv,o){
     c.fillStyle=k.muted;c.textAlign="right";c.fillText(v>=10000?(v/1000).toFixed(0)+"k":String(Math.round(v)),L-5,y);}
   c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.textAlign="left";c.fillStyle=k.muted;c.fillText("height m",L+4,T+10);c.font=`600 12.5px ${k.mono}`;
   const tStep=nice(tMax/5);c.textAlign="center";
-  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
+  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(fmtTime(t,tStep),X(t),H-5);
   const trace=(s,col,wd,lim)=>{if(!s)return -1;c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();let n=-1;
     for(let i=0;i<s.t.length&&s.t[i]<=lim;i++){const x=X(s.t[i]),y=Y(s.h[i]);i?c.lineTo(x,y):c.moveTo(x,y);n=i;}c.stroke();return n;};
   const upto=o.upto==null?Infinity:o.upto;

@@ -21,7 +21,7 @@ function curves(cv,run,o){
   c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";c.fillStyle=k.pred;c.textAlign="left";c.fillText("MPa",L+4,T+9);
   c.fillStyle=k.ink;c.textAlign="right";c.fillText("thrust N",L+w-4,T+9);c.font=`600 12.5px ${k.mono}`;
   const tStep=nice(tMax/4.5);c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";
-  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-6);
+  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(fmtTime(t,tStep),X(t),H-6);
   /* reference lines: case yield (stencil red, dashed) and the grade's stable minimum (dotted) */
   const ref=(p,col,dash,label)=>{if(!(p>0)||p/1e6>pMax*1.02)return;const y=Yp(p);c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;
     c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();tags.push([label,y-4,col]);},tags=[];

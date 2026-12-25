@@ -30,13 +30,17 @@ function strip(cv,o){
   if(o.pLine>0&&o.pLine/1e6<=pMax){const y=panels[0].Y(o.pLine/1e6);c.save();c.setLineDash([6,4]);c.strokeStyle=k.stencil;c.lineWidth=1.25;c.beginPath();c.moveTo(L,y);c.lineTo(L+w,y);c.stroke();c.restore();}
   /* time axis */
   const tStep=nice(tMax/5);c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";
-  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(t.toFixed(tStep<1?1:0)+(t?"":" s"),X(t),H-5);
-  /* events and the failure mark */
+  for(let t=0;t<=tMax+1e-9;t+=tStep)c.fillText(fmtTime(t,tStep),X(t),H-5);
+  /* the failure mark, then the events. A label that would run into one already written goes on the other side of its line,
+     or just left of the one in its way */
+  const spans=[],clear=(a,b)=>a>=L&&b<=L+w&&spans.every(s=>b<s[0]||a>s[1]);
   const vline=(t,col,label,dash)=>{const x=Math.round(X(t))+.5;c.save();c.setLineDash(dash);c.strokeStyle=col;c.lineWidth=1.25;c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.restore();
-    if(label){c.fillStyle=col;c.font=`800 12.5px ${k.mono}`;c.textAlign=x>L+w*0.7?"right":"left";c.textBaseline="alphabetic";c.fillText(label,x+(x>L+w*0.7?-4:4),T+hP+gap-4);c.font=`600 12.5px ${k.mono}`;}};
+    if(label){c.fillStyle=col;c.font=`800 12.5px ${k.mono}`;c.textBaseline="alphabetic";const tw=c.measureText(label).width,right=[x+4,x+4+tw],left=[x-4-tw,x-4];
+      const span=[...(x>L+w*0.7?[left,right]:[right,left]),...spans.map(s=>[s[0]-8-tw,s[0]-8])].find(s=>clear(...s));
+      if(span){spans.push(span);c.textAlign="left";c.fillText(label,span[0],T+hP+gap-4);}c.font=`600 12.5px ${k.mono}`;}};
   const upto=o.upto==null?Infinity:o.upto;
-  for(const e of o.events||[])if(e.t<=upto)vline(e.t,k.warn,e.label,[2,3]);
   if(o.mark&&o.mark.t<=upto)vline(o.mark.t,k.stencil,o.mark.label,[]);
+  for(const e of o.events||[])if(e.t<=upto)vline(e.t,k.warn,e.label,[2,3]);
   /* traces, clipped to each panel so a burst runs off the top */
   const trace=(s,n,pn,col,wd,lim)=>{c.save();c.beginPath();c.rect(L,pn.y0-1,w,pn.h+2);c.clip();c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
     let lx=-9,last=-1;for(let i=0;i<n&&s.t[i]<=lim;i++){const x=X(s.t[i]);if(i&&x-lx<0.5&&i<n-1)continue;lx=x;last=i;const y=pn.Y(pn.get(s,i));i?c.lineTo(x,y):c.moveTo(x,y);}

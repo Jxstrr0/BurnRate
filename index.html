@@ -2328,13 +2328,15 @@ Object.assign(VIS,{fit,tokens,nice,divs});
    stable minimum, dotted), cursor (s: a scrub line with dots on both traces), band ({t, pLo, pHi, fLo, fHi}: the scatter
    predictor's spread, shaded under each trace) and fails ([{t, p}]: where scatter motors failed, red crosses), readout
    (lines of text for the cursor, drawn in a box beside it), port ((ctx, x, y, size, tokens) => draws the end view at the cursor,
-   in the readout's box). Hand-rolled Canvas 2D, no chart library. Returns the plot's geometry {L, w, tMax} so a tap can be
+   in the readout's box), was (an earlier run: the curves from before the last change, dashed and on the same scales, so the
+   move shows). Hand-rolled Canvas 2D, no chart library. Returns the plot's geometry {L, w, tMax} so a tap can be
    turned into a time. */
 function curves(cv,run,o){
   o=o||{};
   const{c,W,H}=fit(cv,o.h||(w=>Math.min(w*0.5,260))),k=tokens();
-  const L=36,R=42,T=12,B=22,w=W-L-R,h=H-T-B,n=run.t.length,tMax=run.t[n-1]*1.04;
+  const L=36,R=42,T=12,B=22,w=W-L-R,h=H-T-B,n=run.t.length,was=o.was,tMax=Math.max(run.t[n-1],was?was.t[was.t.length-1]:0)*1.04;
   let pPk=0,fPk=0;for(let i=0;i<n;i++){if(run.p[i]>pPk)pPk=run.p[i];if(run.f[i]>fPk)fPk=run.f[i];}
+  if(was)for(let i=0;i<was.t.length;i++){if(was.p[i]>pPk)pPk=was.p[i];if(was.f[i]>fPk)fPk=was.f[i];}
   const pMax=nice(pPk/1e6*1.12),nd=divs(pMax),fMax=nice(fPk*1.12/nd)*nd,X=t=>L+w*t/tMax,Yp=p=>T+h-h*Math.min(1.04,p/1e6/pMax),Yf=f=>T+h-h*Math.min(1.04,f/fMax);
   c.font=`600 12.5px ${k.mono}`;c.lineWidth=1;c.textBaseline="middle";
   /* the thrust scale shares the pressure scale's gridlines (nd of them), each a round step */
@@ -2356,9 +2358,11 @@ function curves(cv,run,o){
     area(B.fLo,B.fHi,Yf,k.ink,0.13);area(B.pLo,B.pHi,Yp,k.pred,0.22);}
   if(o.fails&&o.fails.length){c.save();c.strokeStyle=k.stencil;c.lineWidth=1.75;
     for(const q of o.fails){const x=Math.min(L+w-4,X(q.t)),y=Math.max(T+4,Yp(q.p||0));c.beginPath();c.moveTo(x-3.5,y-3.5);c.lineTo(x+3.5,y+3.5);c.moveTo(x+3.5,y-3.5);c.lineTo(x-3.5,y+3.5);c.stroke();}c.restore();}
-  const line=(arr,Y,col,wd)=>{c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
-    let lx=-9;for(let i=0;i<n;i++){const x=X(run.t[i]);if(i&&i<n-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
-  line(run.f,Yf,k.ink,1.5);line(run.p,Yp,k.pred,2.5);
+  const line=(s,key,Y,col,wd)=>{const arr=s[key],m=s.t.length;c.strokeStyle=col;c.lineWidth=wd;c.lineJoin="round";c.beginPath();
+    let lx=-9;for(let i=0;i<m;i++){const x=X(s.t[i]);if(i&&i<m-1&&x-lx<0.4)continue;lx=x;i?c.lineTo(x,Y(arr[i])):c.moveTo(x,Y(arr[i]));}c.stroke();};
+  if(was){c.save();c.globalAlpha=0.6;c.setLineDash([4,3]);line(was,"f",Yf,k.ink,1);line(was,"p",Yp,k.pred,1.5);c.restore();
+    c.fillStyle=k.muted;c.textAlign="center";c.textBaseline="alphabetic";c.fillText("dashed: before",L+w/2,T+9);}
+  line(run,"f",Yf,k.ink,1.5);line(run,"p",Yp,k.pred,2.5);
   for(const[label,y,col]of tags)rimText(c,k,label,L+w-4,y,col);
   if(o.cursor!=null){const i=at(run,o.cursor),x=X(run.t[i]);c.strokeStyle=k.muted;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+h);c.stroke();c.setLineDash([]);
     for(const[y,col]of[[Yf(run.f[i]),k.ink],[Yp(run.p[i]),k.pred]]){c.fillStyle=k.card;c.beginPath();c.arc(x,y,4.5,0,7);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();}
@@ -3897,7 +3901,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.0.4";
+const VERSION="1.9.1.0";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4742,7 +4746,7 @@ const DRAG_STEPS=110;
 /* the live view's height: room for the controls below matters more than a tall chart on a short phone */
 const VIEW_H=w=>Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
 const DZ={d:null,tab:"grain",view:"curves",scrub:0.5,res:null,fl:null,raf:0,fast:null,inited:false,tGrain:20,predSlot:"ref",geom:null,insp:false,inspT:0,
-  hist:[],histKey:null,dragSnap:null};
+  hist:[],histKey:null,dragSnap:null,was:null};   // was: {f, run}, the curves from before the last change
 const HOLD_MS=380,HOLD_STEP=60;   // holding a slider's - or + button
 const INSP_HOLD=2500;   // ms the chart's readout stays up after the finger lifts
 const TABS=[["grain","Grain"],["nozzle","Nozzle"],["case","Case"],["igniter","Igniter"]];
@@ -4891,6 +4895,8 @@ function drawRocket(){
     ${inCareer()?row("airframe","Rocket build",fmtCr(cost)):""}</table>`;}
 function change(f,v,fast){
   if(DZ.dragSnap==null)DZ.dragSnap=snapNow();   // a slider drag is one step to undo: the motor from before the finger went down
+  /* the chart keeps the old curves, dashed, until another control is touched: a drag, or a few taps on one + , reads as one move */
+  if(!DZ.was||DZ.was.f!==f)DZ.was=DZ.res&&DZ.res.ok?{f,run:DZ.res.run}:null;
   setF(DZ.d,f,v);clampDesign(DZ.d);schedule(fast);
   if(!fast){remember(DZ.dragSnap);DZ.dragSnap=null;save();}}
 
@@ -4906,7 +4912,7 @@ const snapNow=()=>JSON.stringify(DZ.d);
 function remember(before){if(before==null||before===snapNow())return;DZ.hist.push(before);if(DZ.hist.length>UNDO_MAX)DZ.hist.shift();drawUndo();}
 function drawUndo(){const b=$("dzUndo");if(b)b.disabled=!DZ.hist.length;}
 /* swap the bench to another motor (a reference, a reset, an undo) and redraw */
-function benchSwap(d){DZ.dragSnap=null;BURN_SIM.normDesign(d);fitAirframe(d);setDesign(d);renderPanel();schedule(false);}
+function benchSwap(d){DZ.dragSnap=DZ.was=null;BURN_SIM.normDesign(d);fitAirframe(d);setDesign(d);renderPanel();schedule(false);}
 function undo(){const s=DZ.hist.pop();if(s==null)return;benchSwap(JSON.parse(s));drawUndo();toast(DZ.hist.length?`Undone · ${DZ.hist.length} more to undo`:"Undone");}
 function resetDesign(){
   const c=GAME.contract,d=c?startDesign(c):clone(BURN_SIM.DEFAULT_DESIGN);BURN_SIM.normDesign(d);fitAirframe(d);
@@ -4949,7 +4955,7 @@ function drawView(){
     const ins=DZ.insp?{readout:[`t ${run.t[i].toFixed(2)} s`,`${(run.p[i]/1e6).toFixed(2)} MPa`,`${Math.round(run.f[i])} N`,`Kn ${Math.round(run.kn[i])}`,
       `burning ${(run.kn[i]*run.at[i]*1e4).toFixed(run.kn[i]*run.at[i]*1e4<100?1:0)} cm²`,`web ${Math.min(100,Math.round(run.x[i]/run.web*100))}% gone`],
       port:(c,x,y,s,k)=>BURN_VIS.endView(c,m,run.x[i],x+s/2,y+s/2,s,k)}:{};
-    DZ.geom=BURN_VIS.curves($("dzCv"),run,Object.assign({h:VIEW_H,pYield:m.pYield,pMin:m.prop.pMin*1e6,cursor:run.t[i]},scatterDraw()||{},ins));}
+    DZ.geom=BURN_VIS.curves($("dzCv"),run,Object.assign({h:VIEW_H,pYield:m.pYield,pMin:m.prop.pMin*1e6,cursor:run.t[i],was:DZ.was&&DZ.was.run},scatterDraw()||{},ins));}
   else{BURN_VIS.section($("dzCv"),m,run.x[i],info,VIEW_H);}
   $("dzScrubV").textContent=info.slice(0,2).join(" · ");
   $("dzCv").setAttribute("aria-label",DZ.view==="curves"?`Predicted pressure and thrust. Peak ${(r.sum.Pmax/1e6).toFixed(2)} MPa, average thrust ${Math.round(r.sum.Fav)} N over ${r.sum.tb.toFixed(2)} s.`
@@ -5085,7 +5091,7 @@ function openDesigner(){
   if(isFlight()&&!BURN_SIM.airframeOf(DZ.d)){fitAirframe(DZ.d);save();}
   /* the undo list belongs to one bench: coming back from the stand keeps it, another job starts it fresh */
   if(DZ.histKey!==histKey()){DZ.hist=[];DZ.histKey=histKey();}
-  DZ.dragSnap=null;
+  DZ.dragSnap=DZ.was=null;
   renderTabs();showScreen("design");renderPanel();setView(DZ.view);
   $("dzScrub").value=Math.round(DZ.scrub*1000);
   DZ.res=null;DZ.fl=null;schedule(false);coachBench();
@@ -5212,6 +5218,8 @@ const startDesign=c=>clone(typeof c.start==="string"?BURN_SIM.REF_DESIGNS[c.star
 /* "80–160 N·s", "1.8 s or less", "60% or more" */
 function bandText(s){const i=BURN_SIM.SPEC_INFO[s.k],u=i.unit==="%"?"%":i.unit==="×"?"×":" "+i.unit;
   return s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}${u}`:s.hi!=null?`${s.hi}${u} or less`:`${s.lo}${u} or more`;}
+/* the band alone, for the bench's bottom bar: "180–280", "1.8 or less", "180 or more" */
+const bandShort=s=>s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}`:s.hi!=null?`${s.hi} or less`:`${s.lo} or more`;
 const fmtSpec=(k,v)=>{const i=BURN_SIM.SPEC_INFO[k];return(+v).toFixed(k==="I"&&v>=100?0:i.dp);};
 /* money: "2 500 cr", "−1 200 cr" (a thin space between thousands, a real minus sign) */
 function fmtCr(v){v=Math.round(+v||0);return(v<0?"−":"")+String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" cr";}
@@ -5233,7 +5241,7 @@ function drawGo(){
   const st=c&&typeof c.stand==="string"?BURN_SIM.STANDS[c.stand]:null,vac=st&&st.pAmb!=null?` · ${(st.pAmb/1000).toFixed(0)} kPa`:"";
   const tl=(DZ.predSlot==="ref"?degC(20):slotLabel(DZ.predSlot))+vac;
   let checks="";
-  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v)}</b><span class="vh">${k.ok?" in spec":" out of spec"}</span></span>`).join("");
+  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
   else if(c)checks=`<span class="ck no">Can't be built</span>`;
   else checks=`<span class="ck">Free design, no client</span>`;
   $("dzGo").innerHTML=`<div class="go-l"><button type="button" class="temp mono" id="dzTemp"${locked?" disabled":""} aria-label="Predict at ${tl}${locked?" (this contract fires then)":", tap to change"}">${esc(tl)}${locked?"":" ▾"}</button>${c?`<button type="button" class="cks" id="dzCks" aria-label="The job's spec: tap to open">${checks}</button>`:`<div class="cks">${checks}</div>`}</div>
@@ -5264,12 +5272,12 @@ function jobSheet(){
     ${more.length?`<ul class="wo-spec">${more.map(m=>`<li>${m}</li>`).join("")}</ul>`:""}${bestLine(c.id)}${hintButton()}`);}
 function cycleTemp(){
   const list=["ref"].concat(slotChoices()),i=list.indexOf(DZ.predSlot),nx=list[(i+1)%list.length];
-  DZ.predSlot=nx;DZ.tGrain=nx==="ref"?20:slotT(nx);schedule(false);
+  DZ.predSlot=nx;DZ.tGrain=nx==="ref"?20:slotT(nx);DZ.was=null;schedule(false);
   toast(nx==="ref"?"Predicting at the reference 20 °C":nx==="hut"?`Predicting at the hut's setting: ${degC(DZ.tGrain)} grain`
     :`Predicting at ${BURN_SIM.SLOTS[nx].name.toLowerCase()}: ${degC(DZ.tGrain)} grain`);}
 /* the climate plant's dial in the slot sheet: −/+ one step, which also moves the bench's prediction if it's on the climate slot */
 function stepHut(dir){const H=BURN_SIM.HUT;S.hutT=Math.max(H.min,Math.min(H.max,(S.hutT??20)+dir*H.step));save();
-  if(DZ.predSlot==="hut"){DZ.tGrain=slotT("hut");schedule(false);}
+  if(DZ.predSlot==="hut"){DZ.tGrain=slotT("hut");DZ.was=null;schedule(false);}
   GAME.slot="hut";slotSheet();}
 
 /* ---- to the stand: pre-fire checks, then the slot ---- */

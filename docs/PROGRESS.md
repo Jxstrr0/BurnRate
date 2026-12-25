@@ -29,6 +29,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: the work orders name the next lease | 1.9.1.1 | Done |
 | After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
 | After 1.0: chart times that add up, labels that don't overlap | 1.9.0.4 | Done |
 | After 1.0: the grades in plain words, no blank page under the bench | 1.9.0.3 | Done |
@@ -37,6 +38,11 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.1: What the reputation is for
+
+The first real goal, the Stand 2 lease, was only named inside Facilities. The work orders now say what the next tier's
+lease needs, under the money and reputation it needs them from (`nextLease`, `src/app/career.js`).
 
 ## 1.9.1.0: See what a control does
 

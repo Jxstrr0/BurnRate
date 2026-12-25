@@ -29,11 +29,18 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: the grades in plain words, no blank page under the bench | 1.9.0.3 | Done |
 | After 1.0: scrolling over a slider leaves the motor alone | 1.9.0.2 | Done |
 | After 1.0: small-phone tidy-up (tile numbers, tabs, chart lettering) | 1.9.0.1 | Done |
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.0.3: The grades say what they do
+
+From the playtest of 25 December 2026. Every option on the bench had a plain sentence but the propellant grades, which
+showed four numbers. They now open with the note each grade already had (`note`, `src/data/propellants.js`). The bench
+also scrolled half a screen past its last control, so a flick to the bottom left an empty page. It stops there now.
 
 ## 1.9.0.2: Scrolling over a slider leaves the motor alone
 

@@ -193,7 +193,7 @@ input[type=range]{touch-action:pan-y}
 .dz-tabs{display:flex;margin:4px -12px 0;border-top:1px solid var(--line)}
 .dz-tabs button{flex:1;min-height:44px;border:0;background:none;font:600 .95rem var(--ui);color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
 .dz-tabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
-.dz-panel{padding:14px 14px calc(50vh + var(--safeB));display:grid;gap:18px}   /* room to scroll the last control up under the sticky top */
+.dz-panel{padding:14px 14px calc(130px + var(--safeB));display:grid;gap:18px}   /* the last control clears the bottom bar, and the page stops there */
 .ctl{border:0;margin:0;padding:0;min-width:0;border-radius:var(--r);transition:box-shadow .3s}
 .ctl legend,.ctl-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600;margin-bottom:6px;padding:0;width:100%}
 .ctl .val{font-weight:600;color:var(--accentD);font-size:.85rem}

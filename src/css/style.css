@@ -388,10 +388,8 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 .fld input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px}
 textarea.code{width:100%;min-height:120px;font:.78rem/1.4 var(--mono);padding:10px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--ink);word-break:break-all;resize:vertical}
 .buerr{color:var(--crit);min-height:1.2em}
-#bkBar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--safeB));display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);
-  border-radius:var(--r);padding:8px 8px 8px 14px;box-shadow:var(--shadow);z-index:60;transform:translateY(160%);transition:transform .25s;max-width:520px;margin:0 auto}
-#bkBar.on{transform:none}#bkBar span{flex:1;font-size:.9rem}
-@media (prefers-reduced-motion:reduce){#bkBar{transition:none}}
+#bkBar{display:none;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 8px 8px 14px;margin:0 0 12px}
+#bkBar.on{display:flex}#bkBar span{flex:1;font-size:.9rem}
 
 /* ---- coach cards (app/coach.js): a card over the bottom of the screen, a ring on what it talks about ---- */
 .coach{position:fixed;left:12px;right:12px;bottom:16px;z-index:50;max-width:520px;margin:0 auto;border-left:4px solid var(--hazard);padding:12px 14px}

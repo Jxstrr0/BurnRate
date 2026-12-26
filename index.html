@@ -1990,6 +1990,8 @@ Object.assign(SIM,{airframeOf,defaultAirframe,rocketOf,airframeCost,machMul,fly,
      car = {seed, name, day, money, tier, rep, stands:{s3:true}, bunker, jobs:{id:job}, done:{id:{letter,day,paid,times,again}},
             log:[entry], no (report counter), broke (tier restarts), hut (the hush house's climate plant owned: 1; it was the conditioning hut),
             retender:{id:day} (lost tenders, back on the board from that day),
+            shots:{id:motors} (every motor ever fired for a job, however often it was taken: the dice come from it),
+            dropped:{id:{taken,due,n,f}} (jobs dropped before they were delivered: taken again, they carry on from there),
             won (the day the capstone was first won), wonSeen (1 once its card has been read)}
      job = {taken, due, pay, n (motors fired), f (firings: a lot of five is one; from 1.7, for the personal bests)}
    A tier 4 tender (contract.lot) is delivered by a lot: fireLot fires CAREER.lot.n motors of one design, gradeLot judges
@@ -2077,8 +2079,18 @@ function canTake(car,id){
   if(!board(car).includes(c))return"That work order isn't on the board.";
   return"";}
 function takeJob(car,id){const e=canTake(car,id);if(e)return e;const c=contractById(id);
-  car.jobs[id]={taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0};return"";}
-function dropJob(car,id){delete car.jobs[id];}
+  /* a job dropped before it was delivered keeps its first due day and its count (1.9.1.3) */
+  const was=car.dropped&&car.dropped[id];if(was)delete car.dropped[id];
+  car.jobs[id]=Object.assign({taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0},was);return"";}
+function dropJob(car,id){const j=car.jobs[id];if(!j)return;
+  car.dropped=car.dropped||{};car.dropped[id]={taken:j.taken,due:j.due,n:j.n,f:j.f|0};delete car.jobs[id];}
+/* how many motors have ever been fired for a job, over every time it was taken (1.9.1.3: a job's own count starts again
+   when it is taken again, and the dice used to start again with it). A save from before that has no count, so it comes from
+   the job in hand and the logbook. */
+function shotsOf(car,id){const s=car.shots&&car.shots[id];if(s>=0)return s;
+  const j=car.jobs[id],d=car.done[id];let n=Math.max(j?j.n:0,d?d.times|0:0);
+  for(const e of car.log)if(e.key===id)n=Math.max(n,(e.n|0)-1+(e.lot||1));
+  return n;}
 /* the share of the pay left on a given day: 1 on time, less each day late */
 function lateShare(job,day){const late=Math.max(0,day-job.due);return{late,mul:Math.max(CAREER.lateFloor,1-CAREER.lateCut*late)};}
 /* can this firing go ahead? the money may dip into the overdraft, no further */
@@ -2086,14 +2098,15 @@ function canAfford(car,cost){return car.money-cost>=-CAREER.overdraft;}
 /* broke: not even the cheapest job on the stands you have could be paid for (jobCost, so a career can't sit just above
    the line with no job to fire and no restart, 1.9.1.3) */
 function isBroke(car){return!canAfford(car,Math.min(...CONTRACTS.filter(c=>car.stands[c.stand]).map(jobCost)));}
-function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.broke++;}
+function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.dropped={};car.broke++;}
 /* settle one firing: charge it, then (on a contract pass) pay, earn reputation and finish the job. The day moves on.
    Returns what happened, for the report and the logbook. */
 function settle(car,c,g,cost,o){
   const day=car.day,out={day,cost,paid:0,late:0,lateMul:1,gradeMul:0,rep:0,done:false,lost:false};
   o=o||{};car.money-=cost;
   if(c){const job=car.jobs[c.id];
-    if(job){job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
+    if(job){car.shots=Object.assign({},car.shots,{[c.id]:shotsOf(car,c.id)+(o.lot?CAREER.lot.n:1)});
+      job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
       /* a tender: a single motor is development only; a lot that fails loses the tender for now */
       if(c.lot&&!o.lot)out.dev=true;
       else if(c.lot&&g&&!g.pass){delete car.jobs[c.id];car.retender=car.retender||{};car.retender[c.id]=day+CAREER.lot.retender;out.lost=true;}
@@ -2121,8 +2134,10 @@ function buy(car,id){const e=canBuy(car,id);if(e)return e;const f=FACILITIES[id]
 /* the logbook keeps what's needed to fire the same motor again for its report: the dice come from the seed */
 function logFiring(car,e){car.no++;e.no=car.no;car.log.push(e);if(car.log.length>CAREER.logMax)car.log.splice(0,car.log.length-CAREER.logMax);return e;}
 function fireSeed(car,key,n){return car.seed+"/"+key+"/"+n;}
+/* the seed for the next motor (or lot) fired for a job: a new one every time, however often the job is taken */
+function nextSeed(car,id){return fireSeed(car,id,shotsOf(car,id)+1);}
 Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,boardShort,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
-  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed});
+  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed,shotsOf,nextSeed});
 /* ===================== sim/daily.js: the Daily Spec (stage 8) =====================
    dailySpec("YYYY-MM-DD") builds the day's work order from the date alone, so every phone gets the same one:
      1. a kit of parts (data/daily.js): two grades, BATES plus two more grain shapes, two case materials; tier 1-2 liners
@@ -4143,6 +4158,8 @@ function careerOk(c){
   if("designs"in c&&!isObj(c.designs))return false;
   if("retender"in c&&!isObj(c.retender))return false;
   if("won"in c&&!isNum(c.won))return false;
+  if("shots"in c&&!(isObj(c.shots)&&Object.values(c.shots).every(isNum)))return false;
+  if("dropped"in c&&!(isObj(c.dropped)&&Object.values(c.dropped).every(j=>isObj(j)&&isNum(j.due)&&isNum(j.n))))return false;
   for(const id in c.jobs){const j=c.jobs[id];if(!isObj(j)||!isNum(j.due)||!isNum(j.pay)||!isNum(j.n))return false;}
   /* the stands it leases and each logbook line name things the game has (1.7.1.1): a stand that isn't one stopped the
      work orders opening, a slot that isn't one stopped the logbook, and a line's lot is how many firings its report
@@ -5354,7 +5371,7 @@ function startFiring(slot,lot){
     lot=!!(lot&&c.lot);
     const bill=BURN_SIM.firingCost(c.stand,r.motor,d,slot,!!c.flight,lot?BURN_SIM.CAREER.lot.n:1);
     if(!BURN_SIM.canAfford(car,bill.total)){toast("The bank won't cover this firing.");return;}
-    const before=clone(car),n=job.n+1,seed=BURN_SIM.fireSeed(car,c.id,n),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
+    const before=clone(car),n=job.n+1,seed=BURN_SIM.nextSeed(car,c.id),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
     const fires=lot?BURN_SIM.fireLot(d,BURN_SIM.standCond(c,{tGrain:tG,logRate:rate}),seed):[shoot(c,d,{tGrain:tG,logRate:rate},seed)],f=fires[0];
     if(!f.ok){toast("This motor can't be built.");return;}
     const g=lot?BURN_SIM.gradeLot(c,fires):BURN_SIM.grade(c,f),out=BURN_SIM.settle(car,c,g,bill.total,{lot});
@@ -5505,10 +5522,10 @@ function renderBoard(){
       <div class="row"><button type="button" class="btn pri" data-take="${id}">To the bench</button><button type="button" class="btn sm" data-drop="${id}">Drop</button></div></article>`;}).join("")
     :`<p class="hint">No jobs in hand. Take one from the board below.</p>`;
   h+=`<h3 class="bd-h">On the board</h3>`;
-  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id];
+  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id],was=car.dropped&&car.dropped[c.id];
     return`<article class="wo card"><header><span class="site">${esc(c.client)}</span>${rep?`<span class="tag">Repeat order</span>`:c.tier>1?`<span class="tag">Tier ${c.tier}</span>`:""}</header>
       <h3>${esc(c.title)}</h3><p>${esc(c.brief)}</p>${specList(c)}
-      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${c.days} range days to deliver${bestBadge(c.id)}</p>
+      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${was?`you dropped this one: ${esc(dueText(car,was))}`:`${c.days} range days to deliver`}${bestBadge(c.id)}</p>
       <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")+(S_.boardShort(car)?waitCard(car,jobs.length,true):"")
     :`<p class="hint">Nothing new on the board today. ${emptyHint(car)}</p>${waitCard(car,jobs.length)}`;
   $("bdList").innerHTML=h;}
@@ -5521,7 +5538,7 @@ function initBoard(){
     else if(b.id==="bdWon"){car.wonSeen=1;save(true);renderBoard();}
     else if(b.id==="bdWait"){const n=BURN_SIM.waitForWork(car);save(true);renderBoard();toast(`${n} day${n>1?"s":""} on: day ${car.day}. New orders are on the board.`);}
     else if(b.dataset.drop){const c=BURN_SIM.contractById(b.dataset.drop);
-      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
+      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone, and its deadline keeps running.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
   $("lgBack").addEventListener("click",openBoard);
   $("lgList").addEventListener("click",e=>{const b=e.target.closest("[data-log]");if(!b)return;const en=S.career.log.find(x=>x.no===+b.dataset.log);if(en)replayFiring(en);});}
 

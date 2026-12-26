@@ -25,6 +25,8 @@ function careerOk(c){
   if("designs"in c&&!isObj(c.designs))return false;
   if("retender"in c&&!isObj(c.retender))return false;
   if("won"in c&&!isNum(c.won))return false;
+  if("shots"in c&&!(isObj(c.shots)&&Object.values(c.shots).every(isNum)))return false;
+  if("dropped"in c&&!(isObj(c.dropped)&&Object.values(c.dropped).every(j=>isObj(j)&&isNum(j.due)&&isNum(j.n))))return false;
   for(const id in c.jobs){const j=c.jobs[id];if(!isObj(j)||!isNum(j.due)||!isNum(j.pay)||!isNum(j.n))return false;}
   /* the stands it leases and each logbook line name things the game has (1.7.1.1): a stand that isn't one stopped the
      work orders opening, a slot that isn't one stopped the logbook, and a line's lot is how many firings its report

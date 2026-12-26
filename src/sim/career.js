@@ -4,6 +4,8 @@
      car = {seed, name, day, money, tier, rep, stands:{s3:true}, bunker, jobs:{id:job}, done:{id:{letter,day,paid,times,again}},
             log:[entry], no (report counter), broke (tier restarts), hut (the hush house's climate plant owned: 1; it was the conditioning hut),
             retender:{id:day} (lost tenders, back on the board from that day),
+            shots:{id:motors} (every motor ever fired for a job, however often it was taken: the dice come from it),
+            dropped:{id:{taken,due,n,f}} (jobs dropped before they were delivered: taken again, they carry on from there),
             won (the day the capstone was first won), wonSeen (1 once its card has been read)}
      job = {taken, due, pay, n (motors fired), f (firings: a lot of five is one; from 1.7, for the personal bests)}
    A tier 4 tender (contract.lot) is delivered by a lot: fireLot fires CAREER.lot.n motors of one design, gradeLot judges
@@ -91,8 +93,18 @@ function canTake(car,id){
   if(!board(car).includes(c))return"That work order isn't on the board.";
   return"";}
 function takeJob(car,id){const e=canTake(car,id);if(e)return e;const c=contractById(id);
-  car.jobs[id]={taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0};return"";}
-function dropJob(car,id){delete car.jobs[id];}
+  /* a job dropped before it was delivered keeps its first due day and its count (1.9.1.3) */
+  const was=car.dropped&&car.dropped[id];if(was)delete car.dropped[id];
+  car.jobs[id]=Object.assign({taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0},was);return"";}
+function dropJob(car,id){const j=car.jobs[id];if(!j)return;
+  car.dropped=car.dropped||{};car.dropped[id]={taken:j.taken,due:j.due,n:j.n,f:j.f|0};delete car.jobs[id];}
+/* how many motors have ever been fired for a job, over every time it was taken (1.9.1.3: a job's own count starts again
+   when it is taken again, and the dice used to start again with it). A save from before that has no count, so it comes from
+   the job in hand and the logbook. */
+function shotsOf(car,id){const s=car.shots&&car.shots[id];if(s>=0)return s;
+  const j=car.jobs[id],d=car.done[id];let n=Math.max(j?j.n:0,d?d.times|0:0);
+  for(const e of car.log)if(e.key===id)n=Math.max(n,(e.n|0)-1+(e.lot||1));
+  return n;}
 /* the share of the pay left on a given day: 1 on time, less each day late */
 function lateShare(job,day){const late=Math.max(0,day-job.due);return{late,mul:Math.max(CAREER.lateFloor,1-CAREER.lateCut*late)};}
 /* can this firing go ahead? the money may dip into the overdraft, no further */
@@ -100,14 +112,15 @@ function canAfford(car,cost){return car.money-cost>=-CAREER.overdraft;}
 /* broke: not even the cheapest job on the stands you have could be paid for (jobCost, so a career can't sit just above
    the line with no job to fire and no restart, 1.9.1.3) */
 function isBroke(car){return!canAfford(car,Math.min(...CONTRACTS.filter(c=>car.stands[c.stand]).map(jobCost)));}
-function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.broke++;}
+function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.dropped={};car.broke++;}
 /* settle one firing: charge it, then (on a contract pass) pay, earn reputation and finish the job. The day moves on.
    Returns what happened, for the report and the logbook. */
 function settle(car,c,g,cost,o){
   const day=car.day,out={day,cost,paid:0,late:0,lateMul:1,gradeMul:0,rep:0,done:false,lost:false};
   o=o||{};car.money-=cost;
   if(c){const job=car.jobs[c.id];
-    if(job){job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
+    if(job){car.shots=Object.assign({},car.shots,{[c.id]:shotsOf(car,c.id)+(o.lot?CAREER.lot.n:1)});
+      job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
       /* a tender: a single motor is development only; a lot that fails loses the tender for now */
       if(c.lot&&!o.lot)out.dev=true;
       else if(c.lot&&g&&!g.pass){delete car.jobs[c.id];car.retender=car.retender||{};car.retender[c.id]=day+CAREER.lot.retender;out.lost=true;}
@@ -135,5 +148,7 @@ function buy(car,id){const e=canBuy(car,id);if(e)return e;const f=FACILITIES[id]
 /* the logbook keeps what's needed to fire the same motor again for its report: the dice come from the seed */
 function logFiring(car,e){car.no++;e.no=car.no;car.log.push(e);if(car.log.length>CAREER.logMax)car.log.splice(0,car.log.length-CAREER.logMax);return e;}
 function fireSeed(car,key,n){return car.seed+"/"+key+"/"+n;}
+/* the seed for the next motor (or lot) fired for a job: a new one every time, however often the job is taken */
+function nextSeed(car,id){return fireSeed(car,id,shotsOf(car,id)+1);}
 Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,boardShort,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
-  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed});
+  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed,shotsOf,nextSeed});

@@ -207,6 +207,8 @@ check("a well-formed code with a broken save inside is refused and nothing is wr
     { v: 1, save: game({ career: Object.assign({}, c, { jobs: [] }) }), slots: [] },
     { v: 1, save: game({ career: Object.assign({}, c, { log: "none" }) }), slots: [] },
     { v: 1, save: game({ career: Object.assign({}, c, { seed: 5 }) }), slots: [] },
+    { v: 1, save: game({ career: Object.assign({}, c, { shots: { "dala-g48": "many" } }) }), slots: [] },
+    { v: 1, save: game({ career: Object.assign({}, c, { dropped: { "dala-g48": 3 } }) }), slots: [] },
     { v: 1, save: game({ career: "started" }), slots: [] },
     { v: 1, save: game({ free: [1] }), slots: [] },
     { v: 1, save: game(), slots: [{ v: 1, career: { money: 1 } }] },                  // a broken slot

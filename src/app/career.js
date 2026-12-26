@@ -105,10 +105,10 @@ function renderBoard(){
       <div class="row"><button type="button" class="btn pri" data-take="${id}">To the bench</button><button type="button" class="btn sm" data-drop="${id}">Drop</button></div></article>`;}).join("")
     :`<p class="hint">No jobs in hand. Take one from the board below.</p>`;
   h+=`<h3 class="bd-h">On the board</h3>`;
-  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id];
+  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id],was=car.dropped&&car.dropped[c.id];
     return`<article class="wo card"><header><span class="site">${esc(c.client)}</span>${rep?`<span class="tag">Repeat order</span>`:c.tier>1?`<span class="tag">Tier ${c.tier}</span>`:""}</header>
       <h3>${esc(c.title)}</h3><p>${esc(c.brief)}</p>${specList(c)}
-      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${c.days} range days to deliver${bestBadge(c.id)}</p>
+      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${was?`you dropped this one: ${esc(dueText(car,was))}`:`${c.days} range days to deliver`}${bestBadge(c.id)}</p>
       <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")+(S_.boardShort(car)?waitCard(car,jobs.length,true):"")
     :`<p class="hint">Nothing new on the board today. ${emptyHint(car)}</p>${waitCard(car,jobs.length)}`;
   $("bdList").innerHTML=h;}
@@ -121,7 +121,7 @@ function initBoard(){
     else if(b.id==="bdWon"){car.wonSeen=1;save(true);renderBoard();}
     else if(b.id==="bdWait"){const n=BURN_SIM.waitForWork(car);save(true);renderBoard();toast(`${n} day${n>1?"s":""} on: day ${car.day}. New orders are on the board.`);}
     else if(b.dataset.drop){const c=BURN_SIM.contractById(b.dataset.drop);
-      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
+      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone, and its deadline keeps running.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
   $("lgBack").addEventListener("click",openBoard);
   $("lgList").addEventListener("click",e=>{const b=e.target.closest("[data-log]");if(!b)return;const en=S.career.log.find(x=>x.no===+b.dataset.log);if(en)replayFiring(en);});}
 

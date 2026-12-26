@@ -35,6 +35,33 @@ module.exports = ({ SIM, check, near }) => {
     return `A ${Math.round(c.pay * C.gradePay.A)} cr, 3 days late B ${o.paid} cr`;
   });
 
+  check("career: a job taken again rolls new dice: a repeat order, a dropped job, a lost tender, and an old save with no count", () => {
+    const c = byId("dala-g48"), t = SIM.CONTRACTS.find(x => x.lot), seen = new Set();
+    const next = (car, id) => { const s = SIM.nextSeed(car, id); if (seen.has(s)) throw new Error("the same dice again: " + s); seen.add(s); return s; };
+    const car = SIM.newCareer("dice", "Dice"); SIM.takeJob(car, c.id);
+    if (next(car, c.id) !== SIM.fireSeed(car, c.id, 1)) throw new Error("the first motor of a new career rolled other dice than before");
+    SIM.settle(car, c, { pass: false, why: "spec" }, 0); SIM.dropJob(car, c.id); SIM.takeJob(car, c.id); next(car, c.id);
+    SIM.settle(car, c, pass("A"), 0); car.day = car.done[c.id].again; SIM.takeJob(car, c.id); next(car, c.id);
+    Object.assign(car, { tier: 4, rep: 99, money: 1e6, hut: 1 }); car.stands.s1 = true;
+    delete car.jobs[c.id]; SIM.takeJob(car, t.id); next(car, t.id);
+    SIM.settle(car, t, { pass: false, letter: "–", why: "lot" }, 0, { lot: true }); car.day += C.lot.retender; SIM.takeJob(car, t.id); next(car, t.id);
+    /* a save from before the count: the logbook says how far it got */
+    const old = SIM.newCareer("old", "Old"); SIM.takeJob(old, c.id); old.jobs[c.id].n = 1;
+    SIM.logFiring(old, { key: c.id, n: 3 }); SIM.logFiring(old, { key: t.id, n: 2, lot: 5 });
+    if (SIM.nextSeed(old, c.id) !== SIM.fireSeed(old, c.id, 4) || SIM.nextSeed(old, t.id) !== SIM.fireSeed(old, t.id, 7)) throw new Error("an old save would repeat a motor it already fired");
+  });
+
+  check("career: dropping a job doesn't move its deadline or its count; delivering it starts the next order fresh", () => {
+    const c = byId("dala-g48"), car = SIM.newCareer("drop", "Drop"); SIM.takeJob(car, c.id);
+    SIM.settle(car, c, { pass: false, why: "spec" }, 0); const due = car.jobs[c.id].due; car.day = due + 8;
+    SIM.dropJob(car, c.id); if (car.jobs[c.id]) throw new Error("not dropped");
+    SIM.takeJob(car, c.id); const j = car.jobs[c.id];
+    if (j.due !== due || j.n !== 1 || j.f !== 1) throw new Error(`taken again: due ${j.due} (was ${due}), ${j.n} fired`);
+    if (SIM.settle(car, c, pass("A"), 0).firings !== 2) throw new Error("the firing count started again");
+    car.day = car.done[c.id].again; SIM.takeJob(car, c.id);
+    if (car.jobs[c.id].due !== car.day + c.days || car.jobs[c.id].n !== 0) throw new Error("the repeat order isn't a fresh job");
+  });
+
   check("career: repeat orders come back after their days at their share; the board respects tier, stand and job limit", () => {
     const car = SIM.newCareer("r", "Repeat"), c = byId("dala-g48");
     SIM.takeJob(car, c.id); SIM.settle(car, c, pass("B"), 0);

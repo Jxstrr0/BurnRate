@@ -154,7 +154,7 @@ function startFiring(slot,lot){
     lot=!!(lot&&c.lot);
     const bill=BURN_SIM.firingCost(c.stand,r.motor,d,slot,!!c.flight,lot?BURN_SIM.CAREER.lot.n:1);
     if(!BURN_SIM.canAfford(car,bill.total)){toast("The bank won't cover this firing.");return;}
-    const before=clone(car),n=job.n+1,seed=BURN_SIM.fireSeed(car,c.id,n),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
+    const before=clone(car),n=job.n+1,seed=BURN_SIM.nextSeed(car,c.id),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
     const fires=lot?BURN_SIM.fireLot(d,BURN_SIM.standCond(c,{tGrain:tG,logRate:rate}),seed):[shoot(c,d,{tGrain:tG,logRate:rate},seed)],f=fires[0];
     if(!f.ok){toast("This motor can't be built.");return;}
     const g=lot?BURN_SIM.gradeLot(c,fires):BURN_SIM.grade(c,f),out=BURN_SIM.settle(car,c,g,bill.total,{lot});

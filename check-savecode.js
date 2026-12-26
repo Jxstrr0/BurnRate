@@ -402,7 +402,7 @@ function loadCloud(store, more) {
     esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), buWhat: o => "day " + (o ? o.day : "?"), JSON, Date, Error };
   Object.assign(ctx, more);
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml,clSend,clStatus,force(){clForce=clDirty=true;},keep(){const c=clState();c.fp=clFpOf(clThere);clThere=null;clErr=\"\";}};", ctx, { filename: "cloud.js" });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml,clSend,clFind,clStatus,force(){clForce=clDirty=true;},keep(){const c=clState();c.fp=clFpOf(clThere);clThere=null;clErr=\"\";}};", ctx, { filename: "cloud.js" });
   return ctx.api;
 }
 check("cloud codes are 16 letters and numbers nobody can misread; typed ones are tidied, bad ones refused", () => {
@@ -447,6 +447,28 @@ const cloudCheck = async () => {
   a.c.keep(); await a.send(); assert.strictEqual(up(), 2, "Keep this one sends it");
   await b.send(true); assert.strictEqual(up(), 60, "a look a moment ago lets a closing page send");
   const late = phone(5); await late.send(true); assert.strictEqual(up(), 60, "a closing page that never looked doesn't");
+};
+/* a look whose answer is cut off half way is not "nothing up there": nothing is sent, and it tries again (1.9.1.3) */
+const cutOffCheck = async () => {
+  let cut = true, copy = '{"v":1,"at":1,"save":{"day":60}}', puts = 0; const st = fakeStorage(); st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+  const c = loadCloud(st, { setTimeout: () => 1, clearTimeout() {}, buMake: () => ({ save: { day: 1 } }), buCode: d => JSON.stringify(d),
+    buRead: t => { const d = JSON.parse(t); return { kind: "full", data: d }; },
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; return { ok: true, status: 200 }; }
+      return { ok: true, status: 200, json: async () => { if (cut) throw new TypeError("terminated"); return { code: copy }; } }; } });
+  c.force(); await c.clSend(false); assert.strictEqual(puts, 0, "a look cut off half way let the copy up there be written over"); assert.strictEqual(c.clStatus(), "Not sent");
+  cut = false; c.force(); await c.clSend(false); assert.strictEqual(puts, 0); assert.strictEqual(c.clStatus(), "Paused", "the next look sees the other phone's game");
+  c.keep(); copy = "not a backup"; c.force(); await c.clSend(false); assert.strictEqual(puts, 1, "a copy that arrives whole but can't be read is still nothing to lose");
+};
+/* no send starts while Restore from cloud is looking, or the old game could land on top of the one just restored (1.9.1.3) */
+const restoreRaceCheck = async () => {
+  let day = 1, puts = 0, asked = 0, go; const held = new Promise(r => { go = r; }), code = JSON.stringify({ v: 1, save: { day: 4 } }), st = fakeStorage();
+  st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+  const c = loadCloud(st, { setTimeout: () => 1, clearTimeout() {}, buMake: () => ({ v: 1, save: { day } }), buCode: d => JSON.stringify(d), buRead: t => ({ kind: "full", data: JSON.parse(t) }),
+    buFiring: () => false, buRestoreOpen() {}, $: () => ({}), buRestore: () => { day = 4; return true; },
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; return { ok: true, status: 200 }; } if (asked++) await held; return { ok: true, status: 200, json: async () => ({ code, savedAt: 1 }) }; } });
+  const find = c.clFind("K7QF2MXP9WCDHT4R", {}); c.force(); const send = c.clSend(false);
+  await find; assert.strictEqual(day, 4); go(); await send; assert.strictEqual(puts, 0, "the game from before the restore went up over the restored one");
+  day = 5; c.force(); await c.clSend(false); assert.strictEqual(puts, 1, "sending carries on after the restore");
 };
 check("a backup code never carries this phone's cloud code", () => {
   const ctx = load(); ctx.live = game(); ctx.S = ctx.live;
@@ -508,6 +530,8 @@ check("play counts: a batch is one plain POST with the public token, and a backu
 });
 
 check("two phones on one cloud code: the one that is behind never writes over the newer copy; it stops and asks (1.9.1.3)", cloudCheck);
+check("a look at the cloud that is cut off half way never lets a send write over the copy there; it tries again later (1.9.1.3)", cutOffCheck);
+check("a copy never goes up while Restore from cloud is looking, so the old game can't land on the restored one (1.9.1.3)", restoreRaceCheck);
 
 (async () => {
 let bad = 0;

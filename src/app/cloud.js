@@ -45,11 +45,12 @@ function clFp(str){let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   h1=Math.imul(h3^(h1>>>18),597399067);h2=Math.imul(h4^(h2>>>22),2869860233);h3=Math.imul(h1^(h3>>>17),951274213);h4=Math.imul(h2^(h4>>>19),2716044179);
   h1^=h2^h3^h4;h2^=h1;h3^=h1;h4^=h1;return[h1,h2,h3,h4].map(h=>(h>>>0).toString(16).padStart(8,"0")).join("");}
 const clFpOf=d=>clFp(JSON.stringify(Object.assign({},d,{at:0})));
-/* is the copy up there still the one this phone sent? true: yes, or there is none, or it can't be read (nothing to lose) */
+/* is the copy up there still the one this phone sent? true: yes, or there is none, or it can't be read (nothing to lose).
+   An answer cut off half way throws, so the send tries again later */
 async function clLook(c){const r=await fetch(CL_URL+c.code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
   if(r.status===404){clOkAt=Date.now();return true;}
   if(!r.ok)throw new Error("cloud "+r.status);
-  let d=null;try{const a=await r.json(),b=buRead(a&&a.code);d=b.kind==="full"?b.data:null;}catch(e){}
+  const a=await r.json();let d=null;try{const b=buRead(a&&a.code);d=b.kind==="full"?b.data:null;}catch(e){}
   if(d){const f=clFpOf(d);if(f!==c.fp&&f!==c.tryFp){clThere=d;return false;}}
   clOkAt=Date.now();return true;}
 const clBusyNow=()=>typeof buFiring==="function"&&buFiring();
@@ -121,12 +122,13 @@ async function clFind(text,err){const code=clClean(text);
   if(!code){err.textContent="A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.";return;}
   if(buFiring()){err.textContent=BU_MSG.busy;return;}
   if(clBusy){err.textContent="A backup is on its way up. Try again in a moment.";return;}
-  err.textContent="Looking…";let data=null;
+  err.textContent="Looking…";clBusy=true;let data=null;   // clBusy: no send starts now, or its old copy could land after the restore
   try{const r=await fetch(CL_URL+code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
     if(r.status===404){err.textContent="No game is saved under that code. Check it against the other phone.";return;}
     if(!r.ok)throw new Error("cloud "+r.status);
     data=await r.json();}
   catch(e){err.textContent=navigator.onLine===false?"You're offline. Connect and try again.":"The cloud didn't answer. Try again in a minute.";return;}
+  finally{clBusy=false;}
   const backup=data&&typeof data==="object"&&typeof data.code==="string"?data.code:"";
   err.textContent="";
   /* the copy is someone else's data until it passes every check: the Restore sheet reads it like a pasted code */

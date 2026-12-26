@@ -52,7 +52,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 - **First firing:** every way out of the first report leads to the coached bench (`toBench`, `src/app/designer.js`), its
   flags point at the throat, and the startup's name is asked even if you closed the game (`career.unnamed`).
 - **Small phones:** the bench keeps room for its controls (`pinTop`). Back does one thing a press, a held + stops where you
-  let go, and a double tap at the foot presses one button (`footAt`).
+  let go, and a double tap at the foot presses one button (`footTap`).
 - **Reports:** a near miss prints as a miss (`fmtSpec`), a hang fire gives the strength the igniter delivered, and hints
   only name parts your tier has. The countdown no longer gives a burst away. A Daily streak goes past 60 days.
 - **3D:** the stand is kept for offline play on a slow first visit, comes back if the phone drops its graphics, and Auto

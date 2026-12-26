@@ -383,7 +383,7 @@ function showScreen(id){
   coachOff();if(id==="board"||id==="title")firstOff();
   if(id!=="fire"&&id!=="report")BURN_SOUND.voice.stop();   // Ruslan stops talking when you leave the stand and the report
   if(id!=="design")dz3dOff();   // the 3D bench view gives the canvas back
-  const was=SCREENS.find(s=>!$(s).hidden);if(was!==id)footAt=performance.now();
+  const was=SCREENS.find(s=>!$(s).hidden);
   for(const s of SCREENS)$(s).hidden=s!==id;
   anScreen(was,id);   // leaving the title into play (app/analytics.js)
   document.body.classList.toggle("has-go",id==="design");
@@ -409,7 +409,9 @@ function toBench(){
   if(FIRST.on){const L=GAME.last;if(L&&L.out&&L.out.done)firstEnd();else firstFix();return;}
   showScreen("design");drawAll();}
 /* the big buttons sit in the same place on one screen after another, so a double tap pressed the next one too (Fire, then
-   Abort). A tap on one is ignored for a moment after the screen changed or another was pressed (1.9.1.3) */
-const FOOT_MS=400;let footAt=-FOOT_MS;
-document.addEventListener("click",e=>{if(!e.target.closest(".fr-act button,.rp-dock button,#guideGo,.first-fix #dzFire"))return;
-  const now=performance.now();if(now-footAt<FOOT_MS){e.preventDefault();e.stopImmediatePropagation();return;}footAt=now;},true);
+   Abort). The second tap is ignored: same spot, a moment later, another button (1.9.1.3) */
+const FOOT_MS=400,FOOT_PX=60;let footTap={t:-FOOT_MS};
+document.addEventListener("click",e=>{const now=performance.now(),b=e.target.closest("button"),l=footTap;
+  if(b&&b!==l.b&&now-l.t<FOOT_MS&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<FOOT_PX&&b.matches(".fr-act button,.rp-dock button,#guideGo,.first-fix #dzFire")){
+    e.preventDefault();e.stopImmediatePropagation();return;}
+  footTap={t:now,x:e.clientX,y:e.clientY,b};},true);

@@ -402,7 +402,7 @@ function loadCloud(store, more) {
     esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), buWhat: o => "day " + (o ? o.day : "?"), JSON, Date, Error };
   Object.assign(ctx, more);
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml,clSend,clFind,clStatus,force(){clForce=clDirty=true;},keep(){const c=clState();c.fp=clFpOf(clThere);clThere=null;clErr=\"\";}};", ctx, { filename: "cloud.js" });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml,clSoon,clSend,clFind,clStatus,force(){clForce=clDirty=true;},keep(){const c=clState();c.fp=clFpOf(clThere);clThere=null;clErr=\"\";}};", ctx, { filename: "cloud.js" });
   return ctx.api;
 }
 check("cloud codes are 16 letters and numbers nobody can misread; typed ones are tidied, bad ones refused", () => {
@@ -470,6 +470,31 @@ const restoreRaceCheck = async () => {
   await find; assert.strictEqual(day, 4); go(); await send; assert.strictEqual(puts, 0, "the game from before the restore went up over the restored one");
   day = 5; c.force(); await c.clSend(false); assert.strictEqual(puts, 1, "sending carries on after the restore");
 };
+/* a send as the page closes can't look first: a look from before the page was put away, or before one that failed, doesn't count (1.9.1.4) */
+const awayCheck = async () => {
+  let day = 1, up = null, puts = 0, deaf = false, held = null, timer = null; const on = {}, st = fakeStorage(), settle = () => new Promise(r => setImmediate(r));
+  st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+  const document = { addEventListener: (t, f) => { on[t] = f; }, querySelectorAll: () => [], hidden: false };
+  const c = loadCloud(st, { document, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
+    buMake: () => ({ v: 1, save: { day } }), buCode: d => JSON.stringify(d), buRead: t => ({ kind: "full", data: JSON.parse(t) }),
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; up = o.body; if (held) await held; return { ok: true, status: 200 }; }
+      if (deaf) throw new Error("no answer");
+      return up ? { ok: true, status: 200, json: async () => JSON.parse(up) } : { ok: false, status: 404 }; } });
+  const play = d => { day = d; c.clSoon(); };
+  const wait = async () => { const f = timer; timer = null; if (f) f(); await settle(); };   // the 15 s go by
+  const view = async hidden => { document.hidden = hidden; on.visibilitychange(); await settle(); };
+  const close = async () => { await view(true); on.pagehide(); await settle(); };
+  const kept = () => JSON.parse(JSON.parse(up).code).save.day, newer = d => { up = JSON.stringify({ savedAt: 1, code: JSON.stringify({ v: 1, save: { day: d } }) }); };
+  play(2); await wait(); play(3); await close(); assert.strictEqual(kept(), 3, "one phone: a close right after playing still sends");
+  await view(false); play(4); await view(true); assert.strictEqual(puts, 2, "sent on a look from before the page was away");
+  await view(false); await wait(); assert.strictEqual(kept(), 4, "one phone: what waited goes up on the way back, with no pause");
+  play(5); deaf = true; await wait(); deaf = false; await close(); assert.strictEqual(puts, 3, "sent after a look that failed");
+  await view(false); await wait(); assert.strictEqual(kept(), 5);
+  let answer; held = new Promise(r => { answer = r; }); play(6); await wait(); await view(true); await view(false);   // the answer to this one comes after the page is back
+  answer(); await settle(); held = null; newer(60); play(7); await close(); assert.strictEqual(kept(), 60, "an answer that came late counted as a fresh look");
+  await view(false); await wait(); assert.strictEqual(c.clStatus(), "Paused", "the next look sees the other phone's game");
+};
+
 check("a backup code never carries this phone's cloud code", () => {
   const ctx = load(); ctx.live = game(); ctx.S = ctx.live;
   ctx.localStorage.setItem("brn-cloud", JSON.stringify({ code: "K7QF2MXP9WCDHT4R", on: true, last: 1, fp: "" }));
@@ -532,6 +557,7 @@ check("play counts: a batch is one plain POST with the public token, and a backu
 check("two phones on one cloud code: the one that is behind never writes over the newer copy; it stops and asks (1.9.1.3)", cloudCheck);
 check("a look at the cloud that is cut off half way never lets a send write over the copy there; it tries again later (1.9.1.3)", cutOffCheck);
 check("a copy never goes up while Restore from cloud is looking, so the old game can't land on the restored one (1.9.1.3)", restoreRaceCheck);
+check("a closing send goes on a fresh look only: not after the page was away, or after a look failed (1.9.1.4)", awayCheck);
 
 (async () => {
 let bad = 0;

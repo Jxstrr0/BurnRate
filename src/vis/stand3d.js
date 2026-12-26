@@ -33,7 +33,11 @@ function s3Init(cv,buf,tier,kit){
   const R=S3.R;R.toneMapping=T.NoToneMapping;R.shadowMap.enabled=S3.full;
   /* the post chain (Full only) and, with it, an environment map so metal can be metal */
   S3.post=canPost&&VIS.p3.init(R,{samples:4});
-  if(S3.post){S3.env=VIS.p3.env(R,0x8FB0CC,0xE9E4D8,0xB9B09C);GLB.metalCap=0.85;}
+  const env=()=>{S3.env=VIS.p3.env(R,0x8FB0CC,0xE9E4D8,0xB9B09C);};
+  if(S3.post){env();GLB.metalCap=0.85;}
+  /* the phone took the graphics away and gave them back: three.js sends its own data again, but the reflections were
+     drawn on the card, and nothing asks for a still picture again (1.9.1.3) */
+  cv.addEventListener("webglcontextrestored",()=>{if(S3.post){const on=S3.sc.environment;env();if(on)S3.sc.environment=S3.env;}if(!S3.playing)s3Redraw();});
   const sc=S3.sc=new T.Scene();
   sc.fog=new T.Fog(0xE9E4D8,400,7000);
   S3.cam=new T.PerspectiveCamera(30,1,0.05,40000);

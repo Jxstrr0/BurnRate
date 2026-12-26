@@ -17,6 +17,7 @@ const STAND_GLB={s3:"hush",s2:null,s1:"stand1",s0:"chamber"};
 const VOICE_OPTS=[["en","English",""],["ru","Русский","ru"],["off","Off",""]];
 const GFX_OPTS=[["auto","Auto","Full on a quick phone; steps down to Lite if the stand stutters."],["full","Full","Shadows, metal and the most smoke."],
   ["lite","Lite","Plainer, for older phones and batteries."],["2d","2D","The flat drawing: no 3D at all."]];
+const GFX_SW_MS=15000;   // the longest the 3D files wait for the service worker
 const gfxWant=()=>SETTINGS.gfx!=="2d";
 const gfx3d=()=>gfxWant()&&GFX.state==="ready";
 function gfxTier(){
@@ -28,6 +29,7 @@ function gfxLoad(){
   if(GFX.p||!gfxWant())return GFX.p;
   GFX.state="loading";
   GFX.p=new Promise((ok,bad)=>{const s=document.createElement("script");s.src="lib/three.min.js";s.onload=ok;s.onerror=()=>bad(new Error("lib/three.min.js"));document.head.appendChild(s);})
+    .then(()=>PWA.ready(GFX_SW_MS))   // a first visit on a slow line asked before the service worker was there to keep them (1.9.1.3)
     .then(()=>Promise.all(["models/range.glb","models/kit.glb",PLACE_GLB.hush].map((u,i)=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.arrayBuffer();})
       .catch(e=>{if(i)return null;throw e;}))))   // without the kit the motor and rocket fall back to plain parts; without the hush house, Stand 2
     .then(([buf,kit,hush])=>{const s3=BURN_VIS.s3;if(!s3.init($("frStand3"),buf,gfxTier(),kit)){GFX.state="failed";return;}

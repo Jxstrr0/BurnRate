@@ -29,6 +29,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: anonymous play counts | 1.7.6.0 | Done |
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
+| After 1.0: a round of bug fixes (saves, money, the coached start, small phones) | 1.9.1.3 | Done |
 | After 1.0: the backup reminder waits and covers no button | 1.9.1.2 | Done |
 | After 1.0: the work orders name the next lease | 1.9.1.1 | Done |
 | After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
@@ -39,6 +40,25 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.3: A round of bug fixes
+
+- **Work orders:** a lease can no longer leave you with work you can't pay for and no way on. A job you can afford stays
+  on the board, or **Wait for orders** shows (`payable`, `boardShort`, `src/sim/career.js`). A job taken again rolls new
+  dice, and a dropped job keeps its deadline.
+- **Saves:** an old tab asks before it writes over a newer save, and a save that can't be read is left alone until you
+  choose (`savHeld`, `src/app/save.js`). Cloud backup looks before it sends, and pauses when another phone sent a different
+  game (`clLook`, `src/app/cloud.js`). Words after a pasted backup code do no harm. A save slot leaves today's Daily alone.
+- **First firing:** every way out of the first report leads to the coached bench (`toBench`, `src/app/designer.js`), its
+  flags point at the throat, and the startup's name is asked even if you closed the game (`career.unnamed`).
+- **Small phones:** the bench keeps room for its controls (`pinTop`). Back does one thing a press, a held + stops where you
+  let go, and a double tap at the foot presses one button (`footTap`).
+- **Reports:** a near miss prints as a miss (`fmtSpec`), a hang fire gives the strength the igniter delivered, and hints
+  only name parts your tier has. The countdown no longer gives a burst away. A Daily streak goes past 60 days.
+- **3D:** the stand is kept for offline play on a slow first visit, comes back if the phone drops its graphics, and Auto
+  can step down to Lite again.
+
+Balance, contracts and daily seeds are unchanged.
 
 ## 1.9.1.2: The backup reminder waits
 

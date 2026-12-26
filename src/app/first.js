@@ -15,6 +15,7 @@ function firstStart(named){
   const car=S.career,c=BURN_SIM.contractById(FIRST_JOB);
   if(!c||BURN_SIM.takeJob(car,FIRST_JOB)){openBoard();return;}
   SETTINGS.seen=Object.assign({},SETTINGS.seen,{first:1});saveSettings();
+  if(!named)car.unnamed=1;   // the name on the save is a made-up one until the player has been asked (firstName)
   car.designs[FIRST_JOB]=startDesign(c);save(true);
   Object.assign(FIRST,{on:true,named:!!named});GAME.contract=c;GAME.slot=FIRST_SLOT;
   DZ.d=car.designs[FIRST_JOB];BURN_SIM.normDesign(DZ.d);DZ.predSlot=FIRST_SLOT;DZ.tGrain=slotT(FIRST_SLOT);
@@ -57,14 +58,15 @@ function firstFire(){
 /* leave the coaching where it is */
 function firstOff(){if(!FIRST.on)return;FIRST.on=false;FIRST.step="";document.body.classList.remove("first-fix");guideOff();
   if(FR.phase==="armed"){FR.phase="idle";cancelAnimationFrame(FR.raf);playing3d(false);GAME.last=null;}$("frFire").hidden=true;}
-/* done, or skipped: the startup's name (unless it has one), then the work orders */
-function firstEnd(){
-  const ask=!FIRST.named;firstOff();FIRST.named=false;
-  if(ask){openSheet("Name your startup",`<p>Two engineers, a van and a lease on Stand 3. It needs a name on the door.</p>
+/* done, or skipped: the work orders, which ask for the startup's name if nobody has yet */
+function firstEnd(){firstOff();FIRST.named=false;openBoard();}
+/* asked once, on the first work orders (openBoard), even when the game was closed during the coaching. Close takes the
+   name in the box as well (1.9.1.3) */
+function firstName(){openSheet("Name your startup",`<p>Two engineers, a van and a lease on Stand 3. It needs a name on the door.</p>
     <label class="fld"><span>Startup name</span><input type="text" id="fsName" maxlength="28" value="${esc(S.career.name)}" autocomplete="off" spellcheck="false"></label>
     <button type="button" class="btn pri big wide" id="fsGo">Open the work orders</button>`);
-    $("fsGo").addEventListener("click",()=>{S.career.name=cleanName($("fsName").value)||S.career.name;save(true);closeSheet();renderBoard();coachBoard();});}
-  openBoard();}
+  const car=S.career;$("fsGo").addEventListener("click",closeSheet);
+  sheetDone=()=>{if(S.career!==car)return;car.name=cleanName($("fsName").value)||car.name;delete car.unnamed;save(true);if(curScreen()==="board"){renderBoard();coachBoard();}};}
 
 /* ---- the guide: one or two lines and at most one button, placed on the screen it talks about ---- */
 function guide(host,text,btn,go){

@@ -35,6 +35,33 @@ module.exports = ({ SIM, check, near }) => {
     return `A ${Math.round(c.pay * C.gradePay.A)} cr, 3 days late B ${o.paid} cr`;
   });
 
+  check("career: a job taken again rolls new dice: a repeat order, a dropped job, a lost tender, and an old save with no count", () => {
+    const c = byId("dala-g48"), t = SIM.CONTRACTS.find(x => x.lot), seen = new Set();
+    const next = (car, id) => { const s = SIM.nextSeed(car, id); if (seen.has(s)) throw new Error("the same dice again: " + s); seen.add(s); return s; };
+    const car = SIM.newCareer("dice", "Dice"); SIM.takeJob(car, c.id);
+    if (next(car, c.id) !== SIM.fireSeed(car, c.id, 1)) throw new Error("the first motor of a new career rolled other dice than before");
+    SIM.settle(car, c, { pass: false, why: "spec" }, 0); SIM.dropJob(car, c.id); SIM.takeJob(car, c.id); next(car, c.id);
+    SIM.settle(car, c, pass("A"), 0); car.day = car.done[c.id].again; SIM.takeJob(car, c.id); next(car, c.id);
+    Object.assign(car, { tier: 4, rep: 99, money: 1e6, hut: 1 }); car.stands.s1 = true;
+    delete car.jobs[c.id]; SIM.takeJob(car, t.id); next(car, t.id);
+    SIM.settle(car, t, { pass: false, letter: "–", why: "lot" }, 0, { lot: true }); car.day += C.lot.retender; SIM.takeJob(car, t.id); next(car, t.id);
+    /* a save from before the count: the logbook says how far it got */
+    const old = SIM.newCareer("old", "Old"); SIM.takeJob(old, c.id); old.jobs[c.id].n = 1;
+    SIM.logFiring(old, { key: c.id, n: 3 }); SIM.logFiring(old, { key: t.id, n: 2, lot: 5 });
+    if (SIM.nextSeed(old, c.id) !== SIM.fireSeed(old, c.id, 4) || SIM.nextSeed(old, t.id) !== SIM.fireSeed(old, t.id, 7)) throw new Error("an old save would repeat a motor it already fired");
+  });
+
+  check("career: dropping a job doesn't move its deadline or its count; delivering it starts the next order fresh", () => {
+    const c = byId("dala-g48"), car = SIM.newCareer("drop", "Drop"); SIM.takeJob(car, c.id);
+    SIM.settle(car, c, { pass: false, why: "spec" }, 0); const due = car.jobs[c.id].due; car.day = due + 8;
+    SIM.dropJob(car, c.id); if (car.jobs[c.id]) throw new Error("not dropped");
+    SIM.takeJob(car, c.id); const j = car.jobs[c.id];
+    if (j.due !== due || j.n !== 1 || j.f !== 1) throw new Error(`taken again: due ${j.due} (was ${due}), ${j.n} fired`);
+    if (SIM.settle(car, c, pass("A"), 0).firings !== 2) throw new Error("the firing count started again");
+    car.day = car.done[c.id].again; SIM.takeJob(car, c.id);
+    if (car.jobs[c.id].due !== car.day + c.days || car.jobs[c.id].n !== 0) throw new Error("the repeat order isn't a fresh job");
+  });
+
   check("career: repeat orders come back after their days at their share; the board respects tier, stand and job limit", () => {
     const car = SIM.newCareer("r", "Repeat"), c = byId("dala-g48");
     SIM.takeJob(car, c.id); SIM.settle(car, c, pass("B"), 0);
@@ -64,6 +91,32 @@ module.exports = ({ SIM, check, near }) => {
     /* the board shows older tiers' work too, so repeat orders at tier 1 keep every tier from running dry */
     if (!SIM.CONTRACTS.some(c => (c.tier || 1) === 1 && c.repeat)) throw new Error("no tier 1 repeat order to wait for");
     return `waited ${n} days (money ${m0} at start)`;
+  });
+
+  check("career: short of money right after a lease, there is always a job on the board the money covers, or a wait for one", () => {
+    const cost = c => SIM.firingCost(c.stand, SIM.motorFromDesign(c.solution), c.solution, "dusk", !!c.flight, c.lot ? C.lot.n : 1).total;
+    let kept = 0, waited = 0;
+    for (const [tier, stands, money] of [[2, ["s3", "s2"], -700], [2, ["s3", "s2"], 0], [3, ["s3", "s2", "s1"], -1200], [3, ["s3", "s2", "s1"], 296], [4, ["s3", "s2", "s1"], 300]]) for (const back of [true, false]) {
+      const car = SIM.newCareer("short", "Short"); Object.assign(car, { tier, money, day: 50, hut: 1 });
+      for (const s of stands) car.stands[s] = true;
+      for (const c of SIM.CONTRACTS) if (c.tier < tier) car.done[c.id] = { letter: "B", day: 40, paid: 1, times: 1, again: c.repeat ? (back ? 45 : 57) : null };
+      const can = () => SIM.board(car).filter(c => car.stands[c.stand] && !SIM.canTake(car, c.id) && SIM.canAfford(car, cost(c)));
+      if (SIM.isBroke(car)) throw new Error("the restart covers this one, not the board");
+      if (SIM.board(car).length > C.boardMax) throw new Error("more cards than the board holds");
+      if (!can().length) {
+        const n = SIM.boardShort(car) ? SIM.waitForWork(car) : 0; if (!n) throw new Error(`tier ${tier}, ${money} cr: no job to pay for and nothing to wait for`);
+        waited++;
+        if (!can().length) throw new Error(`tier ${tier}, ${money} cr: waited ${n} days for a job the money doesn't cover`);
+      } else kept++;
+      /* with money in hand the board is what it always was: new work first */
+      car.money = 99999; if (SIM.boardShort(car) || SIM.board(car).some((c, i, b) => i && car.done[b[i - 1].id] && !car.done[c.id])) throw new Error("the board changed for a career with money");
+    }
+    if (!kept || !waited) throw new Error("the check never saw both ways out");
+    /* every amount of money either pays for some job or offers the restart: no gap between them */
+    const low = Math.min(...SIM.CONTRACTS.filter(c => c.stand === "s3").map(cost)), edge = SIM.newCareer("edge", "Edge");
+    edge.money = low - C.overdraft; if (SIM.isBroke(edge)) throw new Error("broke with a job's money left");
+    edge.money--; if (!SIM.isBroke(edge)) throw new Error("no job can be paid for and no restart is offered");
+    return `${kept} kept a job, ${waited} waited for one`;
   });
 
   check("career: facilities need reputation and money; Stand 2 opens tier 2; going broke offers a tier restart", () => {

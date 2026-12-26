@@ -83,7 +83,7 @@ async function drawShareCard(L){
   checks.forEach((ck,i)=>{const sx=L0+(i%2)*half,sy=specTop+38+Math.floor(i/2)*18,right=sx+half-(i%2?0:14);
     text(ck.ok?"✓":"✗",sx,sy,`600 13px ${mono}`,ck.ok?good:k.stencil);
     text(ck.info.name,sx+15,sy,`11px ${ui}`,k.ink);const nw=x.measureText(ck.info.name).width;
-    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
+    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v,ck)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v,ck);
     text(r,right,sy,`12.2px ${mono}`,k.muted,"right");});
   /* the RSO signs it; the game's name and address at the foot */
   q.forEach((t,i)=>text(t,L0,yQ-(q.length-1-i)*15,`12px ${ui}`,k.ink));

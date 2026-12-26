@@ -39,7 +39,7 @@ function flRows(L){
   if(L.lot)return L.lot.gl.grades.map((g,i)=>({name:`Motor ${i+1}`,ask:"",got:g.pass?g.letter:"",ok:g.pass}));
   if(!L.c)return[];
   const ks=L.g&&L.g.checks&&L.g.checks.length?L.g.checks:BURN_SIM.specCheck(L.c.spec,L.f.meas.sum,L.f.motor);
-  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
+  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v,k)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
 /* a new firing: the spec listed, nothing checked, no stamp */
 function flSpec(L){
   Object.assign(FL,{kick:0,at:performance.now(),beat:0,rows:flRows(L),shown:0,from:0,stamped:false});

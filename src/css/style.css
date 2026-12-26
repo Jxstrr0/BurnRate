@@ -239,6 +239,11 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 .jb-spec td.good{color:var(--good)}.jb-spec td.crit{color:var(--crit)}
 .ck{white-space:nowrap;color:var(--muted)}.ck i{font-style:normal;font-weight:700;margin-right:3px}
 .ck.ok{color:var(--good)}.ck.no{color:var(--crit)}.ck b{font-weight:600;color:var(--ink)}
+/* upright with little height: the job's name and the spec keep to one line each, what's out of spec first; the line scrolls sideways */
+@media (max-height:699px) and (orientation:portrait){
+  .dz-name{overflow:hidden}.dz-name .site,.dz-name b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dz-go .go-l{overflow-x:auto;scrollbar-width:none}.dz-go .temp{position:sticky;left:0}
+  .cks{flex-wrap:nowrap}.ck.no{order:-1}}
 .has-go #toast{bottom:calc(84px + var(--safeB))}
 .fixes{list-style:none;padding:0;margin:0;display:grid;gap:12px}.fixes p{margin:0 0 6px}
 .btn.wide{width:100%;margin-top:14px}
@@ -333,7 +338,7 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
   opacity:0;transition:opacity .2s,transform .2s;z-index:80;max-width:min(92vw,460px);pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #pwaBar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--safeB));display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);
-  border-radius:var(--r);padding:8px 10px 8px 14px;box-shadow:var(--shadow);transform:translateY(160%);transition:transform .25s;z-index:70;max-width:520px;margin:0 auto}
+  border-radius:var(--r);padding:8px 10px 8px 14px;box-shadow:var(--shadow);transform:translateY(calc(160% + var(--safeB)));transition:transform .25s;z-index:70;max-width:520px;margin:0 auto}
 #pwaBar.on{transform:none}#pwaBar span{flex:1;font-weight:600}
 .pwalater{background:none;border:0;color:var(--muted);font:inherit;min-height:44px;padding:0 8px}
 

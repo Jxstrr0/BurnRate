@@ -5,7 +5,7 @@
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.1.2";
+const VERSION="1.9.1.3";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -31,14 +31,14 @@ function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on"
 
 /* ---- the sheet: a bottom drawer. Adapted from Escapement openSheet / sheetHist in src/app/state.js (12 November 2026):
    the phone's Back button closes an open sheet instead of leaving the game. One history entry is pushed when a sheet opens
-   and left in place when it closes; the next sheet reuses it. ---- */
-let sheetBack=null,sheetPushed=false;
+   and left in place when it closes; the next sheet reuses it (over: it sits above a screen's own entry). Back itself is
+   answered in one place, app/designer.js. sheetDone: what a sheet wants done however it is closed. ---- */
+let sheetBack=null,sheetDone=null;
 const sheetOn=()=>$("sheet").classList.contains("on");
-function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
+function openSheet(title,html){sheetDone=null;sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
   const ob=$("sheetBody"),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;sheetHist();
   $("sheet").classList.add("on");$("scrim").classList.add("on");$("sheetBody").scrollTop=0;$("sheetClose").focus({preventScroll:true});}
-function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;}
-function sheetHist(){if(sheetPushed)return;try{history.pushState({brnSheet:1},"");sheetPushed=true;}catch(e){}}
-window.addEventListener("popstate",()=>{if(!sheetPushed)return;sheetPushed=false;if(sheetOn())closeSheet();});
+function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;const f=sheetDone;sheetDone=null;if(f)f();}
+function sheetHist(){const h=history.state||{};if(h.brnSheet)return;try{history.pushState({brnSheet:1,over:h.brnScreen?1:0},"");}catch(e){}}
 $("sheetClose").addEventListener("click",closeSheet);$("scrim").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOn())closeSheet();});

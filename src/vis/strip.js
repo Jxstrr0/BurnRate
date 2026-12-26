@@ -2,7 +2,8 @@
    strip(cv, o) draws two panels on one time axis: chamber pressure on top, thrust below. The prediction (blue, thin) is
    drawn whole; the measured trace (red, heavy) is drawn up to o.upto seconds, so the firing screen can reveal it live and
    the report can show it all. The scales come from the prediction and the case rating, never from the measured peak, so
-   a burst runs off the top of the chart instead of giving itself away before it happens.
+   a burst runs off the top of the chart instead of giving itself away before it happens. Before ignition (upto below 0) the
+   time axis is the prediction's too.
    o: {h, pred:{t,p,f}, meas:{t,p,f}, upto, pLine (Pa, the case's burst rating), mark:{t,label} (the failure moment),
        events:[{t,label}] (a void, a crack), now (true: draw a pen dot at the head of the measured trace), others (more measured
        traces, faint), fix ({W, dpr}: a set size, for the share card), cursor (s: a tapped moment, a line through both panels
@@ -12,7 +13,7 @@ function strip(cv,o){
   const{c,W,H}=fit(cv,o.h||(w=>Math.min(w*0.62,300)),o.fix),k=tokens();
   const P=o.pred,M=o.meas,nP=P.t.length,nM=M.t.length;
   const L=38,R=10,T=8,B=20,gap=16,hP=Math.round((H-T-B-gap)*0.58),hF=H-T-B-gap-hP,w=W-L-R;
-  const tMax=Math.max(P.t[nP-1],M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
+  const tMax=Math.max(P.t[nP-1],o.upto<0?0:M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
   let pPk=0,fPk=0;for(let i=0;i<nP;i++){pPk=Math.max(pPk,P.p[i]);fPk=Math.max(fPk,P.f[i]);}
   let pTop=pPk*1.3;if(o.pLine>0&&o.pLine<pTop*1.7)pTop=Math.max(pTop,o.pLine*1.08);
   const pMax=nice(pTop/1e6),fMax=nice(fPk*1.3||1);

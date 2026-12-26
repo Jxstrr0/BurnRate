@@ -50,7 +50,8 @@ function setupFiring(){
   FR.fPk=Math.max(1,...f.plog.f);FR.pPk=1;for(const p of f.log.p)if(p>FR.pPk)FR.pPk=p;
   Object.assign(SND,{c:0,armed:false,lit:false,boom:false,out:false,saved:false});BURN_SOUND.stop();flSpec(L);$("frFire").hidden=true;
   const dur=Math.max(2,Math.min(7,FR.tEnd));FR.sp=FR.tEnd/dur;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  /* until it is lit the label goes by the prediction: the real speed would give a burst away while there is still an Abort */
+  const tP=f.plog.t[f.plog.t.length-1];$("frSpeed").textContent=spText(tP/Math.max(2,Math.min(7,tP)));
   $("frNext").hidden=true;$("frAbort").hidden=false;$("frAbort").disabled=false;$("frReplay").hidden=true;$("frPlume").hidden=true;$("frSlow").hidden=true;
   /* 3D when it's ready; otherwise start fetching it for next time and draw this one in 2D */
   FR.d3=gfx3d();if(!FR.d3)gfxLoad();else dz3dOff();   // the bench view gives the 3D canvas back
@@ -58,6 +59,8 @@ function setupFiring(){
   if(FR.d3)setup3d(L);
   const fl=f.failure;FR.replayed=false;FR.rp0=fl&&fl.destructive?Math.max(0,fl.t-REPLAY_PRE):-1;FR.rp1=fl&&fl.destructive?fl.t+REPLAY_POST:-1;
 }
+/* the playback speed in words */
+const spText=sp=>sp<0.85?`slowed ×${sp.toFixed(2)}`:sp>1.15?`sped up ×${sp.toFixed(1)}`:"real time";
 function openFiring(){
   const L=GAME.last;setupFiring();BURN_SOUND.chirp(false);
   FR.phase=reduced()?"burn":"count";FR.t0=performance.now();
@@ -80,7 +83,8 @@ function setup3d(L){
   BURN_VIS.s3.setup(o);}
 function frameFiring(now){
   const L=GAME.last;if(!L||$("fire").hidden){FR.phase="idle";playing3d(false);BURN_SOUND.stop();return;}
-  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0playing3d(true);
+  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0
+  playing3d(true);
   if(FR.phase==="replay"){const t=FR.rp0+el*REPLAY_SP;drawFiring(Math.min(t,FR.rp1),still);sndAt(Math.min(t,FR.rp1),true);flShake(now,0,0);
     if(t<FR.rp1)FR.raf=requestAnimationFrame(frameFiring);else endReplay();return;}
   if(FR.phase==="count"){
@@ -95,7 +99,7 @@ function frameFiring(now){
     drawFiring(-1,still,FIRST.on?null:el/(FR.pre+FIRE_COUNT*COUNT_STEP+0.25));   // the last argument: how far through the countdown (the hush house's fly-in; the coached first firing is already at the stand)
     if(ec>=FIRE_COUNT*COUNT_STEP+0.25){FR.phase="burn";FR.t0=now;$("frCount").hidden=true;}
     FR.raf=requestAnimationFrame(frameFiring);return;}
-  $("frCount").hidden=true;
+  $("frCount").hidden=true;if(FR.phase==="burn")$("frSpeed").textContent=spText(FR.sp);
   const t=frTime(el),tDone=Math.max(FR.tEnd,FR.tFly);
   drawFiring(t,still);sndAt(t,false);
   const lg=f.log,burning=t<=FR.tEnd,i=BURN_VIS.at(lg,Math.min(t,FR.tEnd));
@@ -116,7 +120,7 @@ function startReplay(){
   cancelAnimationFrame(FR.raf);FR.raf=requestAnimationFrame(frameFiring);}
 function endReplay(){
   FR.phase="done";$("frStamp").hidden=false;playing3d(false);sndDone();$("frSlow").hidden=true;$("frReplay").hidden=false;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  $("frSpeed").textContent=spText(FR.sp);
   if(FR.d3){const S=BURN_VIS.s3.S;S.shot=FR.shot0||0;S.orbit=null;}
   drawFiring(Math.max(FR.tEnd,FR.tFly)+frAfter(),reduced());}
 /* how jumpy the pressure trace is at sample i, 0 to 1; and when a run goes bang (null: it doesn't) */

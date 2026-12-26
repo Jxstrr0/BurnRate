@@ -39,14 +39,14 @@ function fakeStorage() {
     dump: () => Object.fromEntries([...m].sort())
   };
 }
-function load() {
+function load(on) {   // on(event, handler): what the page's own window listeners are, for a check that needs to fire one
   const code = FILES.map(f => fs.readFileSync(f, "utf8")).join("\n") +
     "\n;globalThis.freshSave=freshSave;globalThis.__get=()=>S;globalThis.__set=v=>{S=v;};globalThis.__lib=()=>LIB;";
   const ctx = {
     localStorage: fakeStorage(), TextEncoder, TextDecoder, Uint8Array, JSON, Math, Date,
     VERSION: "test", BURN_SIM: SIM, toasts: [], toast(m) { ctx.toasts.push(m); },
-    document: { addEventListener() {}, hidden: false, querySelectorAll: () => [] }, addEventListener() {},
-    setTimeout: () => 0, clearTimeout() {}, navigator: {}, globalThis: null
+    document: { addEventListener() {}, hidden: false, querySelectorAll: () => [] }, addEventListener: on || (() => {}),
+    setTimeout: () => 1, clearTimeout() {}, navigator: {}, globalThis: null
   };
   ctx.globalThis = ctx; ctx.window = ctx;
   vm.createContext(ctx);
@@ -124,6 +124,33 @@ check("save() writes brn-save; a slot keeps its own copy and loads back", () => 
   assert.deepStrictEqual(plain(a.__get().career), before);
   assert.strictEqual(a.loadSlot(1), false, "an empty slot doesn't load");
 });
+check("a tab with nothing waiting writes nothing as it closes, and never writes over a save another tab made (1.9.1.3)", () => {
+  const hooks = {}, a = load((n, f) => { hooks[n] = f; }), st = a.localStorage; seed(st); a.loadSave();
+  assert.strictEqual(a.save(true), true); a.save();   // a change, saved, and one still waiting
+  hooks.pagehide(); const mine = st.getItem("brn-save");
+  const newer = JSON.stringify(game({ freeN: 99 })); st.setItem("brn-save", newer);   // the other tab
+  hooks.pagehide(); assert.strictEqual(st.getItem("brn-save"), newer, "closing an idle tab wrote over the newer save");
+  assert.notStrictEqual(mine, newer);
+  assert.strictEqual(a.save(true), false); assert.strictEqual(st.getItem("brn-save"), newer, "a change in the old tab wrote over it");
+  a.savTake(); assert.strictEqual(a.save(true), true); assert.notStrictEqual(st.getItem("brn-save"), newer, "the player's answer lets it save");
+  assert.strictEqual(a.save(true), true, "and it goes on saving");
+});
+check("a save that can't be read is left alone until the player says so (1.9.1.3)", () => {
+  for (const raw of ["{broken", JSON.stringify(game({ v: 9 })), '{"v":1,"career":{"money":1}}']) {
+    const a = load(); a.localStorage.setItem("brn-save", raw); a.loadSave();
+    assert.strictEqual(a.save(true), false, raw.slice(0, 20)); assert.strictEqual(a.localStorage.getItem("brn-save"), raw);
+    a.savTake(); assert.strictEqual(a.save(true), true); assert.notStrictEqual(a.localStorage.getItem("brn-save"), raw);
+  }
+  const b = load(); b.loadSave(); assert.strictEqual(b.save(true), true, "a new player's game saves");
+});
+check("loading a slot keeps this phone's Daily Spec: today's run and the days of both (1.9.1.3)", () => {
+  const a = load(), day = (d, best) => ({ date: d, n: 2, best, bestN: 1, marks: "A", design: JSON.parse(JSON.stringify(SIM.DEFAULT_DESIGN)) });
+  a.localStorage.setItem("brn-slot1", JSON.stringify(game({ daily: day("2026-12-01", "B"), dailyHist: { "2026-12-01": { l: "B", n: 2 }, "2026-11-30": { l: "A", n: 1 } } })));
+  live(a, game({ career: career("second", 1), daily: day("2026-12-03", "A"), dailyHist: { "2026-12-01": { l: null, n: 1 }, "2026-12-02": { l: "C", n: 1 }, "2026-12-03": { l: "A", n: 2, s: 2 } } }));
+  assert.strictEqual(a.loadSlot(1), true);
+  assert.strictEqual(a.__get().career.seed, "chk", "the slot's career"); assert.strictEqual(a.__get().daily.date, "2026-12-03");
+  assert.deepStrictEqual(plain(a.__get().dailyHist), { "2026-12-01": { l: "B", n: 2 }, "2026-11-30": { l: "A", n: 1 }, "2026-12-02": { l: "C", n: 1 }, "2026-12-03": { l: "A", n: 2, s: 2 } });
+});
 check("round trip: everything comes back on a fresh browser, and brn-settings stays on this phone", () => {
   const a = load(); seed(a.localStorage); live(a, game());
   const code = a.buCode(), before = a.localStorage.dump();
@@ -157,6 +184,12 @@ check("spaces, line breaks and text around the code are fine", () => {
   const code = a.buCode(), mid = code.length >> 1;
   const messy = "here's my save:\n  " + code.slice(0, mid) + "\n ​" + code.slice(mid, mid + 40) + "  " + code.slice(mid + 40) + '" thanks!';
   assert.strictEqual(a.buRead(messy).kind, "full");
+});
+check("words pasted after the code are fine too: a signature, a second line, a quote", () => {
+  const a = load(); seed(a.localStorage); live(a, game()); const code = a.buCode();
+  for (const s of [code + "\n\nSent from my iPhone", code + " thanks", "Here it is:\n" + code + "\nDay 12, day 13. See you", code + " \u201cok\u201d", code.slice(0, 60) + "\n" + code.slice(60) + "\nSent from my iPhone"])
+    assert.strictEqual(msg(a, s), "ok", s.slice(-40));
+  assert.strictEqual(msg(a, code.slice(0, 300) + " Sent from my iPhone"), "damaged", "a cut-off code with a signature is still cut off");
 });
 check("a damaged code is rejected (one character changed)", () => {
   const a = load(); seed(a.localStorage); live(a, game());
@@ -207,6 +240,8 @@ check("a well-formed code with a broken save inside is refused and nothing is wr
     { v: 1, save: game({ career: Object.assign({}, c, { jobs: [] }) }), slots: [] },
     { v: 1, save: game({ career: Object.assign({}, c, { log: "none" }) }), slots: [] },
     { v: 1, save: game({ career: Object.assign({}, c, { seed: 5 }) }), slots: [] },
+    { v: 1, save: game({ career: Object.assign({}, c, { shots: { "dala-g48": "many" } }) }), slots: [] },
+    { v: 1, save: game({ career: Object.assign({}, c, { dropped: { "dala-g48": 3 } }) }), slots: [] },
     { v: 1, save: game({ career: "started" }), slots: [] },
     { v: 1, save: game({ free: [1] }), slots: [] },
     { v: 1, save: game(), slots: [{ v: 1, career: { money: 1 } }] },                  // a broken slot
@@ -362,10 +397,12 @@ check("personal bests: the best grade and the fewest firings are kept, and an ab
 });
 
 /* ---- cloud backup (src/app/cloud.js): the code, this phone's key, and what a backup holds ---- */
-function loadCloud(store) {
-  const ctx = { localStorage: store || fakeStorage(), crypto: require("crypto").webcrypto, S: null, navigator: {}, setTimeout, clearTimeout, toast() {} };
+function loadCloud(store, more) {
+  const ctx = { localStorage: store || fakeStorage(), crypto: require("crypto").webcrypto, S: null, navigator: {}, setTimeout, clearTimeout, toast() {},
+    esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"), buWhat: o => "day " + (o ? o.day : "?"), JSON, Date, Error };
+  Object.assign(ctx, more);
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml};", ctx, { filename: "cloud.js" });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "src", "app", "cloud.js"), "utf8") + "\nthis.api={clClean,clShow,clNew,clState,clFp,clHtml,clSend,clFind,clStatus,force(){clForce=clDirty=true;},keep(){const c=clState();c.fp=clFpOf(clThere);clThere=null;clErr=\"\";}};", ctx, { filename: "cloud.js" });
   return ctx.api;
 }
 check("cloud codes are 16 letters and numbers nobody can misread; typed ones are tidied, bad ones refused", () => {
@@ -391,6 +428,48 @@ check("this phone's cloud key: anything odd in it reads as off with no code, and
   assert.strictEqual(c.clFp(JSON.stringify({ a: 1, at: 0 })), c.clFp(JSON.stringify({ a: 1, at: 0 })));
   assert.notStrictEqual(c.clFp(JSON.stringify({ a: 1 })), c.clFp(JSON.stringify({ a: 2 })));
 });
+/* two phones on one cloud code: a send looks before it writes, and stops when the copy up there isn't its own (1.9.1.3) */
+const cloudCheck = async () => {
+  const cloud = new Map(); let puts = 0, down = false;
+  const net = async (u, o) => { if (down) throw new Error("offline");
+    if (o && o.method === "PUT") { puts++; cloud.set(u, JSON.parse(o.body)); return { ok: true, status: 200 }; }
+    return cloud.has(u) ? { ok: true, status: 200, json: async () => cloud.get(u) } : { ok: false, status: 404 }; };
+  const phone = day => { const p = { day }, st = fakeStorage(); st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+    p.c = loadCloud(st, { fetch: net, buMake: () => ({ v: 1, at: Math.random(), save: { day: p.day } }), buCode: d => JSON.stringify(d),
+      buRead: t => { const d = JSON.parse(t); if (!d.save) throw new Error("bad"); return { kind: "full", data: d }; }, document: undefined });
+    p.send = async leaving => { p.c.force(); await p.c.clSend(leaving === true); }; p.fp = () => p.c.clState().fp; return p; };
+  const up = () => JSON.parse([...cloud.values()][0].code).save.day, a = phone(1), b = phone(60);
+  await a.send(); assert.strictEqual(up(), 1); a.day = 2; await a.send(); assert.strictEqual(up(), 2, "its own copy is replaced as before");
+  b.c.clState().fp = a.fp(); await b.send(); assert.strictEqual(up(), 60, "a phone that restored the copy carries on");
+  await a.send(); assert.strictEqual(up(), 60, "the phone that is behind wrote over the newer copy"); assert.strictEqual(a.c.clStatus(), "Paused");
+  assert(a.c.clHtml().includes("day 60") && a.c.clHtml().includes("data-cl-keep"));
+  const n = puts; await a.send(); await a.send(true); assert.strictEqual(puts, n, "paused means paused");
+  a.c.keep(); await a.send(); assert.strictEqual(up(), 2, "Keep this one sends it");
+  await b.send(true); assert.strictEqual(up(), 60, "a look a moment ago lets a closing page send");
+  const late = phone(5); await late.send(true); assert.strictEqual(up(), 60, "a closing page that never looked doesn't");
+};
+/* a look whose answer is cut off half way is not "nothing up there": nothing is sent, and it tries again (1.9.1.3) */
+const cutOffCheck = async () => {
+  let cut = true, copy = '{"v":1,"at":1,"save":{"day":60}}', puts = 0; const st = fakeStorage(); st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+  const c = loadCloud(st, { setTimeout: () => 1, clearTimeout() {}, buMake: () => ({ save: { day: 1 } }), buCode: d => JSON.stringify(d),
+    buRead: t => { const d = JSON.parse(t); return { kind: "full", data: d }; },
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; return { ok: true, status: 200 }; }
+      return { ok: true, status: 200, json: async () => { if (cut) throw new TypeError("terminated"); return { code: copy }; } }; } });
+  c.force(); await c.clSend(false); assert.strictEqual(puts, 0, "a look cut off half way let the copy up there be written over"); assert.strictEqual(c.clStatus(), "Not sent");
+  cut = false; c.force(); await c.clSend(false); assert.strictEqual(puts, 0); assert.strictEqual(c.clStatus(), "Paused", "the next look sees the other phone's game");
+  c.keep(); copy = "not a backup"; c.force(); await c.clSend(false); assert.strictEqual(puts, 1, "a copy that arrives whole but can't be read is still nothing to lose");
+};
+/* no send starts while Restore from cloud is looking, or the old game could land on top of the one just restored (1.9.1.3) */
+const restoreRaceCheck = async () => {
+  let day = 1, puts = 0, asked = 0, go; const held = new Promise(r => { go = r; }), code = JSON.stringify({ v: 1, save: { day: 4 } }), st = fakeStorage();
+  st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
+  const c = loadCloud(st, { setTimeout: () => 1, clearTimeout() {}, buMake: () => ({ v: 1, save: { day } }), buCode: d => JSON.stringify(d), buRead: t => ({ kind: "full", data: JSON.parse(t) }),
+    buFiring: () => false, buRestoreOpen() {}, $: () => ({}), buRestore: () => { day = 4; return true; },
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; return { ok: true, status: 200 }; } if (asked++) await held; return { ok: true, status: 200, json: async () => ({ code, savedAt: 1 }) }; } });
+  const find = c.clFind("K7QF2MXP9WCDHT4R", {}); c.force(); const send = c.clSend(false);
+  await find; assert.strictEqual(day, 4); go(); await send; assert.strictEqual(puts, 0, "the game from before the restore went up over the restored one");
+  day = 5; c.force(); await c.clSend(false); assert.strictEqual(puts, 1, "sending carries on after the restore");
+};
 check("a backup code never carries this phone's cloud code", () => {
   const ctx = load(); ctx.live = game(); ctx.S = ctx.live;
   ctx.localStorage.setItem("brn-cloud", JSON.stringify({ code: "K7QF2MXP9WCDHT4R", on: true, last: 1, fp: "" }));
@@ -450,10 +529,16 @@ check("play counts: a batch is one plain POST with the public token, and a backu
   assert(!JSON.stringify(back).includes("brn-analytics")); assert(!JSON.stringify(back).includes('"off"'));
 });
 
+check("two phones on one cloud code: the one that is behind never writes over the newer copy; it stops and asks (1.9.1.3)", cloudCheck);
+check("a look at the cloud that is cut off half way never lets a send write over the copy there; it tries again later (1.9.1.3)", cutOffCheck);
+check("a copy never goes up while Restore from cloud is looking, so the old game can't land on the restored one (1.9.1.3)", restoreRaceCheck);
+
+(async () => {
 let bad = 0;
 for (const [name, fn] of checks) {
-  try { fn(); console.log("ok   " + name); }
+  try { await fn(); console.log("ok   " + name); }
   catch (e) { bad++; console.log("FAIL " + name + "\n     " + String(e && e.message || e).split("\n").join("\n     ")); }
 }
 console.log(bad ? `\n${bad} of ${checks.length} checks failed` : `\nall ${checks.length} save code checks passed`);
 process.exit(bad ? 1 : 0);
+})();

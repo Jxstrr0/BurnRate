@@ -280,6 +280,11 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
 .jb-spec td.good{color:var(--good)}.jb-spec td.crit{color:var(--crit)}
 .ck{white-space:nowrap;color:var(--muted)}.ck i{font-style:normal;font-weight:700;margin-right:3px}
 .ck.ok{color:var(--good)}.ck.no{color:var(--crit)}.ck b{font-weight:600;color:var(--ink)}
+/* upright with little height: the job's name and the spec keep to one line each, what's out of spec first; the line scrolls sideways */
+@media (max-height:699px) and (orientation:portrait){
+  .dz-name{overflow:hidden}.dz-name .site,.dz-name b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dz-go .go-l{overflow-x:auto;scrollbar-width:none}.dz-go .temp{position:sticky;left:0}
+  .cks{flex-wrap:nowrap}.ck.no{order:-1}}
 .has-go #toast{bottom:calc(84px + var(--safeB))}
 .fixes{list-style:none;padding:0;margin:0;display:grid;gap:12px}.fixes p{margin:0 0 6px}
 .btn.wide{width:100%;margin-top:14px}
@@ -374,7 +379,7 @@ button.cks{background:none;border:0;padding:2px 0;margin:0;font:inherit;font-siz
   opacity:0;transition:opacity .2s,transform .2s;z-index:80;max-width:min(92vw,460px);pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #pwaBar{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--safeB));display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);
-  border-radius:var(--r);padding:8px 10px 8px 14px;box-shadow:var(--shadow);transform:translateY(160%);transition:transform .25s;z-index:70;max-width:520px;margin:0 auto}
+  border-radius:var(--r);padding:8px 10px 8px 14px;box-shadow:var(--shadow);transform:translateY(calc(160% + var(--safeB)));transition:transform .25s;z-index:70;max-width:520px;margin:0 auto}
 #pwaBar.on{transform:none}#pwaBar span{flex:1;font-weight:600}
 .pwalater{background:none;border:0;color:var(--muted);font:inherit;min-height:44px;padding:0 8px}
 
@@ -1373,15 +1378,15 @@ function designErrors(d){
     if(z.throatD>=g.coreD)add("nozzle.throatD",`The throat (${z.throatD} mm) is as wide as the core (${g.coreD} mm): the port would choke instead of the nozzle.`);
   }
   if(sh&&sh.ls&&g.coreD>=2&&g.coreD<=od-2){
-    const room=(od-g.coreD)/2-TUNING.lsWebMin;   // mm of propellant outside the core, less the thinnest web allowed
+    const room=(od-g.coreD)/2-TUNING.lsWebMin;   // mm of propellant outside the core, less the thinnest web allowed (the 1e-6 below is for floating point)
     const u=f=>sh.uses.includes(f);
     if(u("pts")&&!(g.pts>=(g.shape==="star"?3:2)&&g.pts<=12&&Math.round(g.pts)===g.pts))add("grain.pts",g.shape==="star"?"3 to 12 points.":"2 to 12 slots.");
     if(u("ptLen")&&!(g.ptLen>=1))add("grain.ptLen","The points need to reach at least 1 mm past the core.");
-    else if(u("ptLen")&&g.ptLen>room)add("grain.ptLen",`The points reach ${g.ptLen} mm past the core; this grain has room for ${Math.max(0,room).toFixed(1)} mm.`);
+    else if(u("ptLen")&&g.ptLen>room+1e-6)add("grain.ptLen",`The points reach ${g.ptLen} mm past the core; this grain has room for ${Math.max(0,room).toFixed(1)} mm.`);
     if(u("ptW")&&!(g.ptW>=1&&g.ptW<=g.coreD))add("grain.ptW",`Slot width must be 1 mm to the core's ${g.coreD} mm.`);
     if(u("finLen")&&!(g.finLen>=5&&g.finLen<=g.segLen))add("grain.finLen","The fins run 5 mm up to the whole segment.");
     if(u("offset")&&!(g.offset>=0))add("grain.offset","The offset can't be negative.");
-    else if(u("offset")&&g.offset>room)add("grain.offset",`The core moved ${g.offset} mm leaves under ${TUNING.lsWebMin} mm of propellant at the wall.`);}
+    else if(u("offset")&&g.offset>room+1e-6)add("grain.offset",`The core moved ${g.offset} mm leaves under ${TUNING.lsWebMin} mm of propellant at the wall.`);}
   if(!(z.throatD>=1&&z.throatD<od))add("nozzle.throatD","Throat must be at least 1 mm and narrower than the grain.");
   if(!(z.exitD>=z.throatD))add("nozzle.exitD","The exit can't be narrower than the throat.");
   else if(z.exitD>c.id+2*c.wall+20)add("nozzle.exitD","The exit is much wider than the motor.");
@@ -1702,7 +1707,11 @@ function fire(design,cond,seed){
       if(d.crack)f.fix.push("igniter");
       addF("margin",pred20.Pmax/(k==="cato"?m.pUlt:m.retention/Ab)-1,`Design margin: the predictor's peak at 20 °C was ${mpa(pred20.Pmax)} against a limit of ${mpa(k==="cato"?m.pUlt:m.retention/Ab)}.`);
       addF("temp",predSum.Pmax/pred20.Pmax-1,`${slotTxt}: ${pct(predSum.Pmax/pred20.Pmax-1)} pressure against the 20 °C prediction.`);
-      addF("batch",peak(base.p)/predSum.Pmax-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate: ${pct(peak(base.p)/predSum.Pmax-1)} pressure.`);
+      /* the batch, the igniter and the throat one at a time, in sim/explain.js's order, so each line only claims its own share */
+      const pB=peak(simulate(m,cond,{aMul:d.aMul}).p),pI=peak(simulate(m,cond,{aMul:d.aMul,ignMul:d.ignMul,ignLight:V.hangS}).p);
+      addF("batch",pB/predSum.Pmax-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate: ${pct(pB/predSum.Pmax-1)} pressure.`);
+      if(Math.abs(pI/pB-1)>=0.005)addF("igniter",pI/pB-1,`This igniter gave ${vs(d.ignMul,"more","less")} gas than its rating: ${pct(pI/pB-1)} pressure.`);
+      if(Math.abs(peak(base.p)/pI-1)>=0.005)addF("throat",peak(base.p)/pI-1,`This throat wore ${vs(d.eroMul,"faster","slower")} than its rating: ${pct(peak(base.p)/pI-1)} pressure.`);
       if(hook)addF(d.crack?"crack":"void",peak(run.p.slice(0,f.i+1))/peak(base.p)-1,(d.crack?"The crack":"The void")+` added ${pct(peak(run.p.slice(0,f.i+1))/peak(base.p)-1)} pressure.`);
       if(pred.eroPeak>TUNING.eroWarn)addF("erosive",Math.pow(pred.eroPeak,1/(1-m.prop.n))-1,`Erosive burning in the narrow port sped the burn up to ${Math.round((pred.eroPeak-1)*100)}% at ${pred.tEro.toFixed(2)} s: up to ${pct(Math.pow(pred.eroPeak,1/(1-m.prop.n))-1)} pressure.`);
       if(pred.eroPeak>TUNING.eroWarn&&!f.fix.includes("grain.coreD"))f.fix.push("grain.coreD");
@@ -1716,8 +1725,8 @@ function fire(design,cond,seed){
       addF("liner",1-d.linerMul,`This liner protected ${vs(d.linerMul,"longer","shorter")} than its rating.`);
       addF("batch",1/d.aMul-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate.`);
     }else if(k==="hangfire"){
-      const S=run.ign.strength;
-      f.text=`The igniter delivered ${vs(d.ignMul,"more","less")} gas than its rating: strength ${(S*d.ignMul).toFixed(2)}, under the ${V.hangS.toFixed(2)} the grain needs to light. It never caught.`;
+      const got=run.ign.strength,S=got/d.ignMul;   // the run's strength already has this igniter's own share in it; S is the rating's
+      f.text=`The igniter delivered ${vs(d.ignMul,"more","less")} gas than its rating: strength ${got.toFixed(V.hangS-got<0.005?3:2)}, under the ${V.hangS.toFixed(2)} the grain needs to light. It never caught.`;
       f.fix=["igniter"];
       addF("margin",V.hangS/S-1,`Design margin: the igniter's rated strength is ${S.toFixed(2)}; under ${TUNING.ignWeak} is risky.`);
       addF("igniter",1-d.ignMul,`This igniter gave ${vs(d.ignMul,"more","less")} gas than its rating.`);
@@ -1990,6 +1999,8 @@ Object.assign(SIM,{airframeOf,defaultAirframe,rocketOf,airframeCost,machMul,fly,
      car = {seed, name, day, money, tier, rep, stands:{s3:true}, bunker, jobs:{id:job}, done:{id:{letter,day,paid,times,again}},
             log:[entry], no (report counter), broke (tier restarts), hut (the hush house's climate plant owned: 1; it was the conditioning hut),
             retender:{id:day} (lost tenders, back on the board from that day),
+            shots:{id:motors} (every motor ever fired for a job, however often it was taken: the dice come from it),
+            dropped:{id:{taken,due,n,f}} (jobs dropped before they were delivered: taken again, they carry on from there),
             won (the day the capstone was first won), wonSeen (1 once its card has been read)}
      job = {taken, due, pay, n (motors fired), f (firings: a lot of five is one; from 1.7, for the personal bests)}
    A tier 4 tender (contract.lot) is delivered by a lot: fireLot fires CAREER.lot.n motors of one design, gradeLot judges
@@ -2036,16 +2047,31 @@ function basePay(car,c){const d=car.done[c.id];return CR(d&&c.repeat?c.pay*c.rep
 /* the capstone (contract.final) only comes on the board once every other tender has been won */
 const finalOpen=car=>CONTRACTS.every(c=>!c.lot||c.final||car.done[c.id]);
 const offered=(car,c)=>(c.tier||1)<=car.tier&&!car.jobs[c.id]&&(!c.final||finalOpen(car));
+/* what the firing that delivers a job costs with the game's own sample motor (contract.solution): the yardstick for "could
+   this job be paid for?" */
+const JOB_COST={};
+function jobCost(c){return JOB_COST[c.id]||(JOB_COST[c.id]=firingCost(c.stand,motorFromDesign(c.solution),c.solution,c.slot||"dusk",!!c.flight,c.lot?CAREER.lot.n:1).total);}
+const payable=(car,c)=>!!c&&!!car.stands[c.stand]&&!(c.slot==="hut"&&!car.hut)&&canAfford(car,jobCost(c));
+/* short: the money covers no job in hand and none of these. New work alone can fill the board right after a lease, all of
+   it on the dear new stand; then the last card goes to the first older job the money does cover, so there is always a
+   way on (1.9.1.3). If that job isn't back yet, waiting (nextWork) goes to the day it is. */
+const short=(car,list)=>!Object.keys(car.jobs).some(id=>payable(car,contractById(id)))&&!list.some(c=>payable(car,c));
 function board(car){
+  const all=allOffers(car),top=all.slice(0,CAREER.boardMax);
+  if(all.length>top.length&&short(car,top)){const c=all.slice(CAREER.boardMax).find(x=>payable(car,x));if(c)top[top.length-1]=c;}
+  return top;}
+function allOffers(car){
   const rank=c=>car.done[c.id]?2:(c.tier||1)===car.tier?0:1;
   return CONTRACTS.filter(c=>{if(!offered(car,c))return false;const d=car.done[c.id];
     if(car.retender&&car.retender[c.id]>car.day)return false;
-    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]).slice(0,CAREER.boardMax);}
+    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]);}
 /* the next day something comes back on the board (a repeat order or a lost tender), or null if nothing ever will.
-   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. */
-function nextWork(car){let best=null;
+   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. So does a
+   board with nothing on it the money covers (boardShort): then only a job it does cover counts. */
+const boardShort=car=>short(car,board(car));
+function nextWork(car){let best=null;const now=board(car),need=now.length>0&&short(car,now);
   for(const c of CONTRACTS){if(!offered(car,c))continue;const d=car.done[c.id];
-    if(d&&!c.repeat)continue;
+    if(d&&!c.repeat||need&&!payable(car,c))continue;
     const ready=Math.max(d?d.again:car.day,(car.retender&&car.retender[c.id])||0);
     if(ready>car.day&&(best===null||ready<best))best=ready;}
   return best;}
@@ -2062,23 +2088,34 @@ function canTake(car,id){
   if(!board(car).includes(c))return"That work order isn't on the board.";
   return"";}
 function takeJob(car,id){const e=canTake(car,id);if(e)return e;const c=contractById(id);
-  car.jobs[id]={taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0};return"";}
-function dropJob(car,id){delete car.jobs[id];}
+  /* a job dropped before it was delivered keeps its first due day and its count (1.9.1.3) */
+  const was=car.dropped&&car.dropped[id];if(was)delete car.dropped[id];
+  car.jobs[id]=Object.assign({taken:car.day,due:car.day+c.days,pay:basePay(car,c),n:0,f:0},was);return"";}
+function dropJob(car,id){const j=car.jobs[id];if(!j)return;
+  car.dropped=car.dropped||{};car.dropped[id]={taken:j.taken,due:j.due,n:j.n,f:j.f|0};delete car.jobs[id];}
+/* how many motors have ever been fired for a job, over every time it was taken (1.9.1.3: a job's own count starts again
+   when it is taken again, and the dice used to start again with it). A save from before that has no count, so it comes from
+   the job in hand and the logbook. */
+function shotsOf(car,id){const s=car.shots&&car.shots[id];if(s>=0)return s;
+  const j=car.jobs[id],d=car.done[id];let n=Math.max(j?j.n:0,d?d.times|0:0);
+  for(const e of car.log)if(e.key===id)n=Math.max(n,(e.n|0)-1+(e.lot||1));
+  return n;}
 /* the share of the pay left on a given day: 1 on time, less each day late */
 function lateShare(job,day){const late=Math.max(0,day-job.due);return{late,mul:Math.max(CAREER.lateFloor,1-CAREER.lateCut*late)};}
 /* can this firing go ahead? the money may dip into the overdraft, no further */
 function canAfford(car,cost){return car.money-cost>=-CAREER.overdraft;}
-/* broke: not even the cheapest motor on the cheapest stand you have could be paid for */
-function isBroke(car){const fee=Math.min(...Object.keys(car.stands).filter(s=>car.stands[s]).map(s=>STANDS[s].fee));
-  return!canAfford(car,fee+CAREER.shopBase+20);}
-function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.broke++;}
+/* broke: not even the cheapest job on the stands you have could be paid for (jobCost, so a career can't sit just above
+   the line with no job to fire and no restart, 1.9.1.3) */
+function isBroke(car){return!canAfford(car,Math.min(...CONTRACTS.filter(c=>car.stands[c.stand]).map(jobCost)));}
+function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.dropped={};car.broke++;}
 /* settle one firing: charge it, then (on a contract pass) pay, earn reputation and finish the job. The day moves on.
    Returns what happened, for the report and the logbook. */
 function settle(car,c,g,cost,o){
   const day=car.day,out={day,cost,paid:0,late:0,lateMul:1,gradeMul:0,rep:0,done:false,lost:false};
   o=o||{};car.money-=cost;
   if(c){const job=car.jobs[c.id];
-    if(job){job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
+    if(job){car.shots=Object.assign({},car.shots,{[c.id]:shotsOf(car,c.id)+(o.lot?CAREER.lot.n:1)});
+      job.n+=o.lot?CAREER.lot.n:1;job.f=(job.f|0)+1;out.firings=job.f;   // f: firings on this job (a lot is one), for the personal bests
       /* a tender: a single motor is development only; a lot that fails loses the tender for now */
       if(c.lot&&!o.lot)out.dev=true;
       else if(c.lot&&g&&!g.pass){delete car.jobs[c.id];car.retender=car.retender||{};car.retender[c.id]=day+CAREER.lot.retender;out.lost=true;}
@@ -2106,8 +2143,10 @@ function buy(car,id){const e=canBuy(car,id);if(e)return e;const f=FACILITIES[id]
 /* the logbook keeps what's needed to fire the same motor again for its report: the dice come from the seed */
 function logFiring(car,e){car.no++;e.no=car.no;car.log.push(e);if(car.log.length>CAREER.logMax)car.log.splice(0,car.log.length-CAREER.logMax);return e;}
 function fireSeed(car,key,n){return car.seed+"/"+key+"/"+n;}
-Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
-  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed});
+/* the seed for the next motor (or lot) fired for a job: a new one every time, however often the job is taken */
+function nextSeed(car,id){return fireSeed(car,id,shotsOf(car,id)+1);}
+Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,boardShort,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
+  restartTier,settle,canBuy,owns,buy,logFiring,fireSeed,shotsOf,nextSeed});
 /* ===================== sim/daily.js: the Daily Spec (stage 8) =====================
    dailySpec("YYYY-MM-DD") builds the day's work order from the date alone, so every phone gets the same one:
      1. a kit of parts (data/daily.js): two grades, BATES plus two more grain shapes, two case materials; tier 1-2 liners
@@ -2190,10 +2229,11 @@ function kitCheck(kit,d){const out=[];
 const inKit=(kit,field,id)=>{const p=KIT_PARTS.find(x=>x[0]===field);return!p||kit[p[1]].includes(id);};
 Object.assign(SIM,{dailyNo,dailySpec,dailyKit,kitCheck,inKit});
 /* ===================== sim/hint.js: the bench's yardstick and the stuck hint (1.7) =====================
-   designScore(c, d, tGrain, steps) says how far a design is from a clean delivery of contract c, by the predictor alone:
+   designScore(c, d, tGrain, steps, tier) says how far a design is from a clean delivery of contract c, by the predictor alone:
      0 is a motor in the middle of every spec band, with no flag and a margin under every rating. It returns {s, parts, p,
      refused}: parts lists what makes up the score, each {kind, key, s} (kind: flag, margin, refused, launch or spec; a spec
      part also has dir: "low", "high" or "edge"), biggest first. A design the predictor can't run scores 1e9.
+     tier is the parts tier the player has (the job's own when left out): a part above it is refused.
    hintMove(d, f, kind, step, dir) makes one of a player's moves (HINT.moves, data/tuning.js) on a copy of d, or null.
    hint(c, d, o) is the hint: o = {tGrain, tier}. It tries every move one step each way, every part in HINT.picks the
      player has (the igniter one size either way), and the job's own solution's parts (HINT.parts) one at a time, and names the one that cuts the score most:
@@ -2209,7 +2249,8 @@ Object.assign(SIM,{dailyNo,dailySpec,dailyKit,kitCheck,inKit});
    no clock, no randomness. */
 const HINT_OVER={liner:(q,m)=>q.tb/m.linerRating,burst:(q,m)=>q.Pmax/m.pUlt,yield:q=>1/q.sf,closure:q=>1/q.closureSf,
   pt:q=>TUNING.ptWarn/q.pt0,chuff:(q,m)=>m.prop.pMin*1e6/q.pLow};
-function designScore(c,d,tGrain,steps){
+function designScore(c,d,tGrain,steps,tier){
+  tier=tier||c.tier;
   const H=HINT,parts=[],add=(o,s)=>{o.s=s;parts.push(o);return s;};
   let p;try{p=predict(d,standCond(c,{tGrain}),steps?{steps}:undefined);}catch(e){return{s:1e9,parts};}
   if(!p.ok)return{s:1e9,parts};
@@ -2221,13 +2262,13 @@ function designScore(c,d,tGrain,steps){
   for(const w of q.warnings)s+=add({kind:"flag",key:w.key,sev:w.sev,text:w.text},(w.sev==="crit"?H.critW:H.warnW)*(1+Math.max(0,(over[w.key]||1)-0.9)*10));
   /* a careful player keeps a margin under every rating, flagged or not: real motors scatter round the prediction */
   for(const key of["liner","burst","yield","closure","chuff"]){const o=over[key];if(o>H.margin&&isFinite(o))s+=add({kind:"margin",key},20*(o-H.margin)**2);}
-  const k=Object.assign({},c,{stand:STANDS[c.stand]}),refused=preFire(k,d,p.motor,{tier:c.tier,sum:q});
+  const k=Object.assign({},c,{stand:STANDS[c.stand]}),refused=preFire(k,d,p.motor,{tier,sum:q});
   for(const r of refused)s+=add({kind:"refused",key:r.field,text:r.text},H.refuseW);
   let sum=q;
   if(c.flight){
     const fp=predictFlight(d,p.motor,p.run,c.flight.payload);if(!fp)return{s:1e9,parts};
     sum=Object.assign({},q,{apogee:fp.apogee});
-    for(const r of preLaunch(d,p.motor,p.run,c.flight.payload,c.tier))s+=add({kind:"launch",key:r.field,text:r.text},H.refuseW);}
+    for(const r of preLaunch(d,p.motor,p.run,c.flight.payload,tier))s+=add({kind:"launch",key:r.field,text:r.text},H.refuseW);}
   for(const ck of specCheck(c.spec,sum,p.motor)){
     const{lo,hi,v}=ck,o={kind:"spec",key:ck.k,v,lo,hi};
     if(lo!=null&&hi!=null){const e=Math.abs(v-(lo+hi)/2)/((hi-lo)/2);o.dir=v<lo?"low":v>hi?"high":"edge";s+=add(o,Math.max(0,e-H.bandIn)**2*4);}
@@ -2268,11 +2309,11 @@ function hintSwap(c,d,f,v){
   return normDesign(t);}
 function hint(c,d,o){
   o=o||{};const H=HINT,tG=o.tGrain==null?TUNING.tRef:o.tGrain,tier=o.tier||c.tier||1;
-  const base=designScore(c,d,tG,H.steps);
+  const base=designScore(c,d,tG,H.steps,tier);
   if(base.s>=1e9)return{kind:"broken"};
   if(base.s<H.sound)return{kind:"sound",base};
   const issue=base.parts[0];
-  let best=null;const keep=(t,res)=>{if(!t)return;const r=designScore(c,t,tG,H.steps);if(r.s<base.s*(1-H.gain)&&(!best||r.s<best.to))best=Object.assign(res,{to:r.s});};
+  let best=null;const keep=(t,res)=>{if(!t)return;const r=designScore(c,t,tG,H.steps,tier);if(r.s<base.s*(1-H.gain)&&(!best||r.s<best.to))best=Object.assign(res,{to:r.s});};
   for(const[f,step,kind]of H.moves)for(const dir of[1,-1])keep(hintMove(d,f,kind,step,dir),{kind:"move",f,dir});
   for(const f of H.picks){
     if(f.startsWith("airframe.")&&!c.flight)continue;
@@ -2480,7 +2521,8 @@ Object.assign(VIS,{section,endView});
    strip(cv, o) draws two panels on one time axis: chamber pressure on top, thrust below. The prediction (blue, thin) is
    drawn whole; the measured trace (red, heavy) is drawn up to o.upto seconds, so the firing screen can reveal it live and
    the report can show it all. The scales come from the prediction and the case rating, never from the measured peak, so
-   a burst runs off the top of the chart instead of giving itself away before it happens.
+   a burst runs off the top of the chart instead of giving itself away before it happens. Before ignition (upto below 0) the
+   time axis is the prediction's too.
    o: {h, pred:{t,p,f}, meas:{t,p,f}, upto, pLine (Pa, the case's burst rating), mark:{t,label} (the failure moment),
        events:[{t,label}] (a void, a crack), now (true: draw a pen dot at the head of the measured trace), others (more measured
        traces, faint), fix ({W, dpr}: a set size, for the share card), cursor (s: a tapped moment, a line through both panels
@@ -2490,7 +2532,7 @@ function strip(cv,o){
   const{c,W,H}=fit(cv,o.h||(w=>Math.min(w*0.62,300)),o.fix),k=tokens();
   const P=o.pred,M=o.meas,nP=P.t.length,nM=M.t.length;
   const L=38,R=10,T=8,B=20,gap=16,hP=Math.round((H-T-B-gap)*0.58),hF=H-T-B-gap-hP,w=W-L-R;
-  const tMax=Math.max(P.t[nP-1],M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
+  const tMax=Math.max(P.t[nP-1],o.upto<0?0:M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
   let pPk=0,fPk=0;for(let i=0;i<nP;i++){pPk=Math.max(pPk,P.p[i]);fPk=Math.max(fPk,P.f[i]);}
   let pTop=pPk*1.3;if(o.pLine>0&&o.pLine<pTop*1.7)pTop=Math.max(pTop,o.pLine*1.08);
   const pMax=nice(pTop/1e6),fMax=nice(fPk*1.3||1);
@@ -3003,7 +3045,11 @@ function s3Init(cv,buf,tier,kit){
   const R=S3.R;R.toneMapping=T.NoToneMapping;R.shadowMap.enabled=S3.full;
   /* the post chain (Full only) and, with it, an environment map so metal can be metal */
   S3.post=canPost&&VIS.p3.init(R,{samples:4});
-  if(S3.post){S3.env=VIS.p3.env(R,0x8FB0CC,0xE9E4D8,0xB9B09C);GLB.metalCap=0.85;}
+  const env=()=>{S3.env=VIS.p3.env(R,0x8FB0CC,0xE9E4D8,0xB9B09C);};
+  if(S3.post){env();GLB.metalCap=0.85;}
+  /* the phone took the graphics away and gave them back: three.js sends its own data again, but the reflections were
+     drawn on the card, and nothing asks for a still picture again (1.9.1.3) */
+  cv.addEventListener("webglcontextrestored",()=>{if(S3.post){const on=S3.sc.environment;env();if(on)S3.sc.environment=S3.env;}if(!S3.playing)s3Redraw();});
   const sc=S3.sc=new T.Scene();
   sc.fog=new T.Fog(0xE9E4D8,400,7000);
   S3.cam=new T.PerspectiveCamera(30,1,0.05,40000);
@@ -3899,7 +3945,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.1.2";
+const VERSION="1.9.1.3";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -3925,21 +3971,23 @@ function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on"
 
 /* ---- the sheet: a bottom drawer. Adapted from Escapement openSheet / sheetHist in src/app/state.js (12 November 2026):
    the phone's Back button closes an open sheet instead of leaving the game. One history entry is pushed when a sheet opens
-   and left in place when it closes; the next sheet reuses it. ---- */
-let sheetBack=null,sheetPushed=false;
+   and left in place when it closes; the next sheet reuses it (over: it sits above a screen's own entry). Back itself is
+   answered in one place, app/designer.js. sheetDone: what a sheet wants done however it is closed. ---- */
+let sheetBack=null,sheetDone=null;
 const sheetOn=()=>$("sheet").classList.contains("on");
-function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
+function openSheet(title,html){sheetDone=null;sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
   const ob=$("sheetBody"),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;sheetHist();
   $("sheet").classList.add("on");$("scrim").classList.add("on");$("sheetBody").scrollTop=0;$("sheetClose").focus({preventScroll:true});}
-function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;}
-function sheetHist(){if(sheetPushed)return;try{history.pushState({brnSheet:1},"");sheetPushed=true;}catch(e){}}
-window.addEventListener("popstate",()=>{if(!sheetPushed)return;sheetPushed=false;if(sheetOn())closeSheet();});
+function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;const f=sheetDone;sheetDone=null;if(f)f();}
+function sheetHist(){const h=history.state||{};if(h.brnSheet)return;try{history.pushState({brnSheet:1,over:h.brnScreen?1:0},"");}catch(e){}}
 $("sheetClose").addEventListener("click",closeSheet);$("scrim").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOn())closeSheet();});
 /* ===================== app/pwa.js: service worker, "New version ready" bar, Install app =====================
    Adapted from Scrapline src/app/pwa.js (12 November 2026), the same as PEW's. Registers sw.js (generated by build.js) on a real host, or anywhere over http(s) with ?sw=1, never on
    localhost or file://, so local testing is never cached. When a new worker is installed and waiting, the bar offers
    Reload; tapping it sends SKIP_WAITING and the page reloads once the new worker has taken over.
+   PWA.ready(ms) resolves once a worker answers this page's requests, so what is fetched after it is kept for offline play;
+   at once when there won't be one, and after ms at the latest.
    PWA.canInstall() / PWA.install() / PWA.iosTip() are for an App row in Settings (later). */
 const PWA=(()=>{
   const bar=document.createElement("div");bar.id="pwaBar";bar.setAttribute("role","status");
@@ -3953,7 +4001,8 @@ const PWA=(()=>{
   function offer(w){waiting=w;bar.classList.add("on");}
   $("pwaLater").addEventListener("click",()=>bar.classList.remove("on"));
   $("pwaReload").addEventListener("click",()=>{if(waiting)waiting.postMessage({type:"SKIP_WAITING"});else location.reload();});
-  const api={canInstall:()=>!!deferred&&!standalone(),iosTip:()=>ios()&&!standalone(),
+  let noSw=()=>{},coming=null;   // a promise of the first worker taking over the page
+  const api={ready:ms=>!coming?Promise.resolve():Promise.race([coming,new Promise(ok=>setTimeout(ok,ms))]),canInstall:()=>!!deferred&&!standalone(),iosTip:()=>ios()&&!standalone(),
     async install(){if(!deferred)return;const p=deferred;deferred=null;try{p.prompt();const r=await p.userChoice;if(r&&r.outcome==="accepted")toast("Installed");}catch(_){}}};
   const host=location.hostname,web=/^https?:$/.test(location.protocol),local=/^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0)$/.test(host);
   if(!("serviceWorker" in navigator)||!web||(local&&!/[?&]sw=1(&|$)/.test(location.search)))return api;
@@ -3962,6 +4011,7 @@ const PWA=(()=>{
   /* only a worker that is newer than the one running this page is an update. On a first visit the page starts with no
      controller and the first worker claims it as soon as it activates; that claim can land before its "installed" event
      does, so "there is a controller" alone would show the bar to someone who has never played. */
+  if(!sw.controller)coming=new Promise(ok=>{sw.addEventListener("controllerchange",ok,{once:true});noSw=ok;});
   const fresh=w=>!!sw.controller&&sw.controller!==w;
   sw.register("sw.js").then(reg=>{
     const watch=w=>w&&w.addEventListener("statechange",()=>{if(w.state==="installed"&&fresh(w))offer(w);});
@@ -3970,7 +4020,7 @@ const PWA=(()=>{
     /* an installed app can stay open for days: look for a new version when it comes back to the front and every few hours */
     const chk=()=>{try{reg.update().catch(()=>{});}catch(_){}};
     document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk();});setInterval(chk,4*3600*1000);
-  }).catch(()=>{});
+  }).catch(()=>noSw());
   return api;
 })();
 /* ===================== app/gloss.js: the tap-to-explain glossary (plan section 10) =====================
@@ -4071,6 +4121,7 @@ const STAND_GLB={s3:"hush",s2:null,s1:"stand1",s0:"chamber"};
 const VOICE_OPTS=[["en","English",""],["ru","Русский","ru"],["off","Off",""]];
 const GFX_OPTS=[["auto","Auto","Full on a quick phone; steps down to Lite if the stand stutters."],["full","Full","Shadows, metal and the most smoke."],
   ["lite","Lite","Plainer, for older phones and batteries."],["2d","2D","The flat drawing: no 3D at all."]];
+const GFX_SW_MS=15000;   // the longest the 3D files wait for the service worker
 const gfxWant=()=>SETTINGS.gfx!=="2d";
 const gfx3d=()=>gfxWant()&&GFX.state==="ready";
 function gfxTier(){
@@ -4082,6 +4133,7 @@ function gfxLoad(){
   if(GFX.p||!gfxWant())return GFX.p;
   GFX.state="loading";
   GFX.p=new Promise((ok,bad)=>{const s=document.createElement("script");s.src="lib/three.min.js";s.onload=ok;s.onerror=()=>bad(new Error("lib/three.min.js"));document.head.appendChild(s);})
+    .then(()=>PWA.ready(GFX_SW_MS))   // a first visit on a slow line asked before the service worker was there to keep them (1.9.1.3)
     .then(()=>Promise.all(["models/range.glb","models/kit.glb",PLACE_GLB.hush].map((u,i)=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.arrayBuffer();})
       .catch(e=>{if(i)return null;throw e;}))))   // without the kit the motor and rocket fall back to plain parts; without the hush house, Stand 2
     .then(([buf,kit,hush])=>{const s3=BURN_VIS.s3;if(!s3.init($("frStand3"),buf,gfxTier(),kit)){GFX.state="failed";return;}
@@ -4128,6 +4180,8 @@ function careerOk(c){
   if("designs"in c&&!isObj(c.designs))return false;
   if("retender"in c&&!isObj(c.retender))return false;
   if("won"in c&&!isNum(c.won))return false;
+  if("shots"in c&&!(isObj(c.shots)&&Object.values(c.shots).every(isNum)))return false;
+  if("dropped"in c&&!(isObj(c.dropped)&&Object.values(c.dropped).every(j=>isObj(j)&&isNum(j.due)&&isNum(j.n))))return false;
   for(const id in c.jobs){const j=c.jobs[id];if(!isObj(j)||!isNum(j.due)||!isNum(j.pay)||!isNum(j.n))return false;}
   /* the stands it leases and each logbook line name things the game has (1.7.1.1): a stand that isn't one stopped the
      work orders opening, a slot that isn't one stopped the logbook, and a line's lot is how many firings its report
@@ -4137,11 +4191,11 @@ function careerOk(c){
   return true;}
 const ownKey=(o,k)=>typeof k==="string"&&Object.prototype.hasOwnProperty.call(o,k);
 const logOk=e=>isObj(e)&&ownKey(BURN_SIM.SLOTS,e.slot)&&(e.lot==null||Number.isInteger(e.lot)&&e.lot>=1&&e.lot<=BURN_SIM.CAREER.lot.n);
-/* the Daily Spec's state (app/daily.js): today's run and the last 60 days' best grades */
+/* the Daily Spec's state (app/daily.js): today's run and the last 60 days' best grades (s: the streak that day) */
 function dailyOk(o){return o==null||isObj(o)&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&isNum(o.n)&&isNum(o.bestN)&&typeof o.marks==="string"&&
   (o.best==null||/^[ABC]$/.test(o.best))&&isObj(o.design)&&designOk(o.design);}
 function dailyHistOk(h){if(h==null)return true;if(!isObj(h))return false;
-  for(const k in h){const e=h[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!isObj(e)||!isNum(e.n)||!(e.l==null||/^[ABC]$/.test(e.l)))return false;}return true;}
+  for(const k in h){const e=h[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!isObj(e)||!isNum(e.n)||e.s!=null&&!isNum(e.s)||!(e.l==null||/^[ABC]$/.test(e.l)))return false;}return true;}
 function sandboxOk(o){if(o==null)return true;if(!isObj(o)||!isObj(o.designs)||!isNum(o.n))return false;
   for(const k in o.designs)if(!isObj(o.designs[k])||!designOk(o.designs[k]))return false;return true;}
 /* a design holds numbers and table ids, nothing else (1.7.0.1): a number saved as text ("2" plus anything) is refused,
@@ -4174,10 +4228,33 @@ function hydrate(o){
   S=Object.assign(freshSave(),{career:o.career||null,free:o.free||null,freeN:isNum(o.freeN)?o.freeN:0,lastBackup:isNum(o.lastBackup)?o.lastBackup:0,hutT:isNum(o.hutT)?o.hutT:20,daily:o.daily||null,dailyHist:o.dailyHist||{},sandbox:o.sandbox||{designs:{},n:0}});
   return true;}
 function readKey(k){try{const j=localStorage.getItem(k);if(!j)return null;const o=JSON.parse(j);return isObj(o)?cleanText(o):null;}catch(e){return null;}}
-function loadSave(){const o=readKey(SAVE_KEY);if(o&&!hydrate(o))toast("The save on this phone couldn't be read. Restore a backup from Saves.",5000);}
-let saveT=0;
-function save(now){clearTimeout(saveT);if(!now){saveT=setTimeout(()=>save(true),400);return true;}
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));}catch(e){toast("This browser wouldn't save the game (storage full or blocked).");return false;}
+/* what's in brn-save as text, and the text this tab last read or wrote there. When the two differ, another tab has saved
+   since; when the save couldn't be read at all, savBad. Either way save() leaves it alone and asks first (savAsk), so an
+   old tab never puts a career back, and an unreadable save isn't written over by the next tap (1.9.1.3). */
+let savSeen=null,savBad=false,savAsked=false;
+const savText=()=>{try{return localStorage.getItem(SAVE_KEY);}catch(e){return null;}};
+function savHeld(){const t=savText();return t!==null&&(savBad||t!==savSeen);}
+/* this tab's game is the one to keep from here on (a slot, a restored backup, or the player's answer) */
+function savTake(){savSeen=savText();savBad=savAsked=false;}
+function savAsk(){if(document.hidden)return;
+  if(savAsked){toast(savBad?"Not saved: the save on this phone couldn't be read. See Saves.":"Not saved: the game is open in another tab.",4000);return;}
+  savAsked=true;setTimeout(savSheet,0);}   // after the tap that saved is done: it may be closing a sheet of its own
+function savSheet(){
+  openSheet(savBad?"The save couldn't be read":"Open in another tab",savBad
+    ?`<p>There is a save on this phone, but the game can't read it. It hasn't been touched, and this game isn't saved yet.</p><p>If you have a backup, restore it from Saves.</p>
+      <div class="row wrap"><button type="button" class="btn pri" data-sav="saves">Saves</button><button type="button" class="btn" data-sav="keep">Replace it with this game</button></div>`
+    :`<p>Burn Rate has saved from another tab since this one was opened. To keep that game safe, this tab isn't saving.</p>
+      <div class="row wrap"><button type="button" class="btn pri" data-sav="load">Load the newer save</button><button type="button" class="btn" data-sav="keep">Keep this one instead</button></div>`);}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-sav]");if(!b)return;const a=b.dataset.sav;
+  if(a==="load"){clearTimeout(saveT);saveT=0;location.reload();}
+  else if(a==="saves")savesSheet();
+  else{savTake();closeSheet();if(save(true))toast("Saved.");}});
+function loadSave(){const t=savText(),o=readKey(SAVE_KEY);savSeen=t;savBad=!!t&&!(o&&hydrate(o));
+  if(savBad)toast("The save on this phone couldn't be read. Restore a backup from Saves.",5000);}
+let saveT=0;   // the timer of a save that is waiting, 0 when there is none
+function save(now){clearTimeout(saveT);saveT=0;if(!now){saveT=setTimeout(()=>save(true),400);return true;}
+  if(savHeld()){savAsk();return false;}
+  try{const t=JSON.stringify(snapshot());localStorage.setItem(SAVE_KEY,t);savSeen=t;}catch(e){toast("This browser wouldn't save the game (storage full or blocked).");return false;}
   if(typeof buSaved==="function")buSaved();if(typeof ppSync==="function")ppSync();if(typeof clSoon==="function")clSoon();return true;}   // clSoon: app/cloud.js   // ppSync: app/passport.js keeps the Longlight Passport stamp
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&saveT)save(true);});
 addEventListener("pagehide",()=>{if(saveT)save(true);});
@@ -4221,7 +4298,12 @@ function unrecordBest(id,prev){if(prev)LIB.bests[id]=prev;else delete LIB.bests[
 function slotInfo(i){const o=readKey(slotKey(i));if(!o)return null;const c=o.career;
   return{savedAt:isNum(o.savedAt)?o.savedAt:0,text:c&&isObj(c)?`${c.name} · day ${c.day} · ${fmtCr(c.money)}`:"No career, free bench only"};}
 function saveSlot(i){const o=snapshot();o.savedAt=Date.now();try{localStorage.setItem(slotKey(i),JSON.stringify(o));return true;}catch(e){return false;}}
-function loadSlot(i){const o=readKey(slotKey(i));if(!o)return false;const keep=S.lastBackup;if(!hydrate(o))return false;S.lastBackup=Math.max(keep,S.lastBackup);return save(true);}
+/* the Daily Spec has nothing to do with the career, so a slot never takes this phone's back to an older day: the newer
+   day's run stays, and the two histories are put together (1.9.1.3) */
+function loadSlot(i){const o=readKey(slotKey(i));if(!o)return false;const was=S;if(!hydrate(o))return false;S.lastBackup=Math.max(was.lastBackup,S.lastBackup);
+  if(was.daily&&!(S.daily&&S.daily.date>was.daily.date))S.daily=was.daily;
+  const h=S.dailyHist;for(const k in was.dailyHist){const a=was.dailyHist[k],b=h[k];h[k]=b&&(!a.l||b.l&&gradeBetter(b.l,a.l))?b:a;}
+  savTake();return save(true);}
 function clearSlot(i){try{localStorage.removeItem(slotKey(i));}catch(e){}}
 /* after a restore or a slot load: pick up the new S everywhere */
 function applyLoaded(msg){GAME.contract=null;GAME.last=null;renderTitle();showScreen("title");if(msg)toast(msg);}
@@ -4301,7 +4383,8 @@ function buUnzip(str){
   return out;}
 /* FNV-1a of the body, as 6 base64url characters: a missing, extra or changed character almost surely won't match */
 function buSum(body){let h=2166136261;for(let i=0;i<body.length;i++){h^=body.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
-  let s="";for(let i=0;i<6;i++){s+=BU_B64[h&63];h=Math.floor(h/64);}return s;}
+  return buSumText(h);}
+function buSumText(h){let s="";for(let i=0;i<6;i++){s+=BU_B64[h&63];h=Math.floor(h/64);}return s;}
 
 /* ---- making a code ---- */
 function buStored(k){try{const j=localStorage.getItem(k);if(!j)return null;const o=JSON.parse(j);return o&&typeof o==="object"&&!Array.isArray(o)?o:null;}catch(e){return null;}}
@@ -4323,6 +4406,17 @@ function buFullOk(d){return buObj(d)&&d.v===BU_V&&buSaveOk(d.save)&&Array.isArra
 
 /* ---- reading a code: {kind:"full",data}. Spaces, line breaks and text around the code are fine.
    Throws buFail(...) with a message for the player. ---- */
+const BU_GAP=/[\s​-‍⁠﻿]+/;
+/* words pasted after a code ("BRN1:... Sent from my iPhone") run into it once the spaces are out, and the checksum fails.
+   So look for the longest start of the text that ends at a space and has its own right checksum: its body, or "" */
+function buCut(text){
+  const words=String(text).slice(String(text).search(/B\s*R\s*N\s*\d+\s*:/)).replace(/^[^:]*:/,"").split(BU_GAP),ends=new Set();let c="";
+  for(const w of words){const bad=w.search(/[^A-Za-z0-9_-]/);c+=bad<0?w:w.slice(0,bad);ends.add(c.length);if(bad>=0)break;}
+  let h=2166136261,body="";   // buSum's hash, kept going: one pass however many words there are
+  for(let i=0;i<=c.length-6;i++){
+    if(i&&ends.has(i+6)&&buSumText(h)===c.slice(i,i+6))body=c.slice(0,i);
+    h^=c.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  return body;}
 function buRead(text){
   const s=String(text==null?"":text).replace(/[\s​-‍⁠﻿]+/g,"");
   if(!s)throw buFail("empty");
@@ -4334,8 +4428,8 @@ function buRead(text){
   if(n!==BU_V)throw buFail(n>BU_V?"newer":"notcode");
   const c=s.slice(m.index+m[0].length).replace(/[^A-Za-z0-9_-].*$/,"");   // drop quotes or punctuation pasted after it
   if(c.length<7)throw buFail("damaged");
-  const body=c.slice(0,-6);
-  if(buSum(body)!==c.slice(-6))throw buFail("damaged");
+  let body=c.slice(0,-6);
+  if(buSum(body)!==c.slice(-6)){body=buCut(text);if(!body)throw buFail("damaged");}
   let d;try{d=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(buUnzip(body))));}catch(e){throw buFail("damaged");}
   if(!buFullOk(d))throw buFail("bad");
   return{kind:"full",data:d};}
@@ -4389,6 +4483,7 @@ function buRestore(text,err){
   if(!confirm(buAsk(r.data)))return;
   if(!buWrite(r.data)){say("store");return;}
   if(!hydrate(r.data.save)){say("bad");return;}
+  savTake();
   loadLib();
   closeSheet();applyLoaded("Backup restored");buPersist();return true;}   // true: restored (the cloud restore, app/cloud.js, needs to know)
 
@@ -4479,6 +4574,11 @@ if(typeof document!=="undefined"){   // (check-savecode.js loads this file in no
    stamp: never in a backup code, a slot or the save (so not in buMake/buWrite), and never sent in a body.
    Sending: save() (app/state.js) calls clSoon(); the copy goes up once things go quiet (CL_WAIT), never during a firing, and not at all when nothing changed since the last copy (fp, a fingerprint of the backup without its
    time). When the page is hidden a pending copy goes with keepalive if it is small enough to.
+   Two phones on one code (1.9.1.3, the same as PEW's): the copy holds one game, and the last phone to send used to win, so an old
+   phone could put day 10 back over day 60. Now a send looks first (clLook). When the copy up there isn't the one this phone last
+   sent (its fingerprint matches neither fp nor tryFp, a send whose answer never came), nothing goes up: clErr is "newer" and the
+   block shows both games with Get that game and Keep this one. A send as the page closes can't wait for an answer, so it only
+   goes if a look in the last five minutes (CL_LOOKED) was fine.
    Restoring: the code typed on another phone fetches the copy, which then goes through the Restore sheet like a pasted
    code: every check (buRead, cleanText, hydrate) and the same confirm. Only then does this phone take on
    the cloud code and back up to it.
@@ -4487,7 +4587,9 @@ if(typeof document!=="undefined"){   // (check-savecode.js loads this file in no
 const CL_URL="https://saves.longlight.games/v1/burnrate/",CL_KEY="brn-cloud";
 const CL_ABC="23456789ABCDEFGHJKMNPQRSTUVWXYZ";   // no 0, 1, I, L or O to misread
 const CL_WAIT=15000,CL_RETRY=60000,CL_KEEPALIVE=60000;   // a keepalive request may carry about 64 KB at most
-let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false;
+const CL_LOOKED=3e5;   // how long one look at the cloud is trusted when the page closes
+let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false,clOkAt=0,clThere=null;   // clThere: the other phone's backup, while the player decides
+const clHex=v=>typeof v==="string"?v.replace(/[^0-9a-f]/g,"").slice(0,32):"";
 const clNum=v=>typeof v==="number"&&isFinite(v)&&v>=0&&v<=8.64e15;
 function clClean(t){const c=String(t==null?"":t).toUpperCase().replace(/[^0-9A-Z]/g,"");
   return c.length===16&&[...c].every(ch=>CL_ABC.includes(ch))?c:null;}
@@ -4497,7 +4599,8 @@ function clNew(){let out="";while(out.length<16){const b=crypto.getRandomValues(
 /* this phone's cloud settings, read once; anything odd in the key reads as "off, no code" */
 function clState(){if(CL)return CL;let o=null;try{o=JSON.parse(localStorage.getItem(CL_KEY)||"null");}catch(e){}
   if(!o||typeof o!=="object"||Array.isArray(o))o={};
-  CL={code:clClean(o.code),on:o.on===true,last:clNum(o.last)?o.last:0,fp:typeof o.fp==="string"?o.fp.replace(/[^0-9a-f]/g,"").slice(0,32):""};
+  CL={code:clClean(o.code),on:o.on===true,last:clNum(o.last)?o.last:0,fp:clHex(o.fp)};
+  if(o.tryFp)CL.tryFp=clHex(o.tryFp);
   return CL;}
 function clStore(){try{localStorage.setItem(CL_KEY,JSON.stringify(clState()));}catch(e){}}
 /* cyrb128 of the backup without its time: spots a change, nothing more (the server checks every copy on its own) */
@@ -4505,26 +4608,39 @@ function clFp(str){let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   for(let i=0;i<str.length;i++){const k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179);}
   h1=Math.imul(h3^(h1>>>18),597399067);h2=Math.imul(h4^(h2>>>22),2869860233);h3=Math.imul(h1^(h3>>>17),951274213);h4=Math.imul(h2^(h4>>>19),2716044179);
   h1^=h2^h3^h4;h2^=h1;h3^=h1;h4^=h1;return[h1,h2,h3,h4].map(h=>(h>>>0).toString(16).padStart(8,"0")).join("");}
+const clFpOf=d=>clFp(JSON.stringify(Object.assign({},d,{at:0})));
+/* is the copy up there still the one this phone sent? true: yes, or there is none, or it can't be read (nothing to lose).
+   An answer cut off half way throws, so the send tries again later */
+async function clLook(c){const r=await fetch(CL_URL+c.code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+  if(r.status===404){clOkAt=Date.now();return true;}
+  if(!r.ok)throw new Error("cloud "+r.status);
+  const a=await r.json();let d=null;try{const b=buRead(a&&a.code);d=b.kind==="full"?b.data:null;}catch(e){}
+  if(d){const f=clFpOf(d);if(f!==c.fp&&f!==c.tryFp){clThere=d;return false;}}
+  clOkAt=Date.now();return true;}
 const clBusyNow=()=>typeof buFiring==="function"&&buFiring();
+/* the save on this phone is being left alone (app/save.js savHeld): what's in memory isn't the game to send */
+const clHeld=()=>typeof savHeld==="function"&&savHeld();
 /* true when cloud backup is on and its last copy is newer than `days` (the backup reminder stays quiet then) */
 function clFresh(days){const c=clState();return c.on&&!!c.code&&c.last>0&&Date.now()-c.last<days*864e5;}
 
-function clSoon(){const c=clState();if(!c.on)return;
+function clSoon(){const c=clState();if(!c.on||clErr==="newer")return;
   clDirty=true;if(!clTimer)clTimer=setTimeout(()=>clSend(false),CL_WAIT);}
 async function clSend(leaving){clearTimeout(clTimer);clTimer=0;const c=clState();
-  if(!c.on||(!clDirty&&!clForce))return;
+  if(!c.on||(!clDirty&&!clForce)||clErr==="newer"||clHeld())return;
   if(!leaving&&(clBusy||clBusyNow())){clTimer=setTimeout(()=>clSend(false),CL_WAIT);return;}   // never during a firing
   if(leaving&&clBusyNow())return;
   let d,code;try{d=buMake();code=buCode(d);}catch(e){return;}
-  const fp=clFp(JSON.stringify(Object.assign({},d,{at:0})));
+  const fp=clFpOf(d);
   if(fp===c.fp&&!clForce){clDirty=false;return;}
-  if(leaving&&code.length>CL_KEEPALIVE)return;   // too big to go as the page closes: it goes next time
+  if(leaving&&(code.length>CL_KEEPALIVE||clBusy||Date.now()-clOkAt>CL_LOOKED))return;   // too big to go as the page closes, or not sure whose copy is up there: it goes next time
   if(!c.code){c.code=clNew();clStore();}
   clDirty=false;clBusy=true;const was=clForce;clForce=false;
-  try{const r=await fetch(CL_URL+c.code,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({savedAt:Date.now(),code}),keepalive:leaving,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+  try{if(!leaving&&!await clLook(c)){clErr="newer";toast("Another phone has a different game in your cloud backup. See Saves.",5000);return;}
+    c.tryFp=fp;clStore();
+    const r=await fetch(CL_URL+c.code,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({savedAt:Date.now(),code}),keepalive:leaving,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
     if(r.status===413){clErr="big";}
     else if(!r.ok)throw new Error("cloud "+r.status);
-    else{c.last=Date.now();c.fp=fp;clErr="";clStore();}}
+    else{c.last=Date.now();c.fp=fp;delete c.tryFp;clOkAt=Date.now();clErr="";clStore();}}
   catch(e){clDirty=true;clForce=was;clErr=navigator.onLine===false?"offline":"failed";if(!leaving)clTimer=setTimeout(()=>clSend(false),CL_RETRY);}
   finally{clBusy=false;clRender();}}
 
@@ -4533,27 +4649,31 @@ function clAgo(t){const m=Math.round((Date.now()-t)/6e4);if(m<1)return"just now"
   const h=Math.round(m/60);if(h<24)return h+(h===1?" hour ago":" hours ago");
   return new Date(t).toLocaleDateString("en-GB",{month:"short",day:"numeric"});}
 function clStatus(){const c=clState();
-  return !c.on?"Off":clErr==="offline"?"Offline":clErr?"Not sent":c.last?"Backed up "+clAgo(c.last):"On";}
+  return !c.on?"Off":clErr==="offline"?"Offline":clErr==="newer"?"Paused":clErr?"Not sent":c.last?"Backed up "+clAgo(c.last):"On";}
+const clTwo=()=>clState().on&&clErr==="newer"&&!!clThere;
 function clInfo(){const c=clState();
   return !c.on?(c.code?"Off. Your cloud code below still holds the last copy that went up."
       :"Keeps a copy of your backup code online, so it survives a lost phone. Only the game is sent, under a private cloud code, with nothing about you.")
     :clErr==="offline"?"Offline. It backs up once you're connected again."
+    :clTwo()?`Backup is paused, because another phone sent a different game. In the cloud: ${buWhat(clThere.save)}${clNum(clThere.at)&&clThere.at?`, sent ${clAgo(clThere.at)}`:""}. On this phone: ${buWhat(S)}. Which one do you want to keep?`
     :clErr==="big"?"This game is too big for cloud backup. Use Save backup file instead."
     :clErr?"The last copy didn't go through. It tries again by itself."
     :c.code?"Keep your cloud code somewhere safe, like a note or a screenshot. It's the only way to bring this game back on a new phone."
     :"It starts with your next save.";}
 function clHtml(){const c=clState();
-  return`<p class="clst"><b data-cl-lbl>${clStatus()}</b></p><p class="hint" data-cl-info>${clInfo()}</p>
+  return`<p class="clst"><b data-cl-lbl>${clStatus()}</b></p><p class="hint" data-cl-info>${esc(clInfo())}</p>
+<div class="row wrap" data-cl-two${clTwo()?"":" hidden"}><button type="button" class="btn pri" data-cl-get>Get that game</button><button type="button" class="btn" data-cl-keep>Keep this one</button></div>
 <div class="segbar" role="group" data-cl-seg><button type="button" data-cl="1" class="${c.on?"on":""}" aria-pressed="${c.on}">On<small>backs up as you play</small></button><button type="button" data-cl="0" class="${c.on?"":"on"}" aria-pressed="${!c.on}">Off</button></div>
 <div class="clcode" data-cl-box${c.code?"":" hidden"}><span class="lb">Your cloud code</span><code data-cl-code>${c.code?clShow(c.code):""}</code><button type="button" class="btn sm" data-cl-copy>Copy</button></div>
-<div class="row wrap"><button type="button" class="btn" data-cl-now${c.on?"":" hidden"}>Back up now</button><button type="button" class="btn" data-cl-restore>Restore from cloud</button></div>`;}
+<div class="row wrap"><button type="button" class="btn" data-cl-now${c.on&&!clTwo()?"":" hidden"}>Back up now</button><button type="button" class="btn" data-cl-restore>Restore from cloud</button></div>`;}
 function clRender(){if(typeof document==="undefined")return;const c=clState();
   document.querySelectorAll("[data-cl-lbl]").forEach(el=>{el.textContent=clStatus();});
   document.querySelectorAll("[data-cl-info]").forEach(el=>{el.textContent=clInfo();});
   document.querySelectorAll("[data-cl-seg] button").forEach(b=>{const on=(b.dataset.cl==="1")===c.on;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);});
   document.querySelectorAll("[data-cl-box]").forEach(el=>{el.hidden=!c.code;});
   document.querySelectorAll("[data-cl-code]").forEach(el=>{el.textContent=c.code?clShow(c.code):"";});
-  document.querySelectorAll("[data-cl-now]").forEach(el=>{el.hidden=!c.on;});}
+  document.querySelectorAll("[data-cl-two]").forEach(el=>{el.hidden=!clTwo();});
+  document.querySelectorAll("[data-cl-now]").forEach(el=>{el.hidden=!c.on||clTwo();});}
 function clRestoreOpen(){
   openSheet("Restore from cloud",`<p class="hint" style="margin-top:0">Type the cloud code from your other phone (Saves and backups there). It looks like K7QF-2MXP-9WCD-HT4R.</p>
 <input class="clin" id="clIn" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="24" spellcheck="false" autocomplete="off" autocapitalize="characters" autocorrect="off" aria-label="Cloud code" aria-describedby="clErr">
@@ -4565,24 +4685,30 @@ function clRestoreOpen(){
 async function clFind(text,err){const code=clClean(text);
   if(!code){err.textContent="A cloud code has 16 letters and numbers, like K7QF-2MXP-9WCD-HT4R.";return;}
   if(buFiring()){err.textContent=BU_MSG.busy;return;}
-  err.textContent="Looking…";let data=null;
+  if(clBusy){err.textContent="A backup is on its way up. Try again in a moment.";return;}
+  err.textContent="Looking…";clBusy=true;let data=null;   // clBusy: no send starts now, or its old copy could land after the restore
   try{const r=await fetch(CL_URL+code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
     if(r.status===404){err.textContent="No game is saved under that code. Check it against the other phone.";return;}
     if(!r.ok)throw new Error("cloud "+r.status);
     data=await r.json();}
   catch(e){err.textContent=navigator.onLine===false?"You're offline. Connect and try again.":"The cloud didn't answer. Try again in a minute.";return;}
+  finally{clBusy=false;}
   const backup=data&&typeof data==="object"&&typeof data.code==="string"?data.code:"";
   err.textContent="";
   /* the copy is someone else's data until it passes every check: the Restore sheet reads it like a pasted code */
   buRestoreOpen();$("codeIn").value=backup;
   if(buRestore(backup||"\u0000",$("codeErr"))===true){const c=clState();
-    c.code=code;c.on=true;c.last=clNum(data.savedAt)?Math.min(data.savedAt,Date.now()):Date.now();c.fp="";clErr="";clStore();clRender();}}
+    c.code=code;c.on=true;c.last=clNum(data.savedAt)?Math.min(data.savedAt,Date.now()):Date.now();c.fp=clFpOf(buRead(backup).data);delete c.tryFp;clThere=null;clErr="";clOkAt=Date.now();clStore();clRender();}}
 if(typeof document!=="undefined"){   // (check-savecode.js loads this file in node, with no page)
-  document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-cl],[data-cl-now],[data-cl-copy],[data-cl-restore]");if(!t)return;const c=clState();
-    if(t.dataset.cl!=null&&t.closest("[data-cl-seg]")){c.on=t.dataset.cl==="1";clErr="";clStore();if(c.on){clDirty=true;clSend(false);}clRender();}
+  document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-cl],[data-cl-now],[data-cl-copy],[data-cl-restore],[data-cl-get],[data-cl-keep]");if(!t)return;const c=clState();
+    if(t.dataset.cl!=null&&t.closest("[data-cl-seg]")){c.on=t.dataset.cl==="1";clErr="";clThere=null;clStore();if(c.on){clDirty=true;clSend(false);}clRender();}
     else if(t.hasAttribute("data-cl-now")){clForce=true;clDirty=true;clSend(false);document.querySelectorAll("[data-cl-lbl]").forEach(el=>{el.textContent="Sending…";});}
     else if(t.hasAttribute("data-cl-copy")){if(!c.code)return;try{await navigator.clipboard.writeText(clShow(c.code));toast("Cloud code copied");}catch(_){toast("Long-press the code to copy it");}}
-    else if(t.hasAttribute("data-cl-restore"))clRestoreOpen();});
+    else if(t.hasAttribute("data-cl-restore"))clRestoreOpen();
+    /* the other phone's game goes through the Restore sheet like any code; keeping this one sends it up */
+    else if(t.hasAttribute("data-cl-get")){if(!clThere)return;clRestoreOpen();$("clIn").value=clShow(c.code);clFind(c.code,$("clErr"));}
+    else if(t.hasAttribute("data-cl-keep")){if(!clThere||!confirm("Put this phone's game in the cloud? It replaces the other phone's copy there."))return;
+      c.fp=clFpOf(clThere);clThere=null;clErr="";clStore();clForce=clDirty=true;clSend(false);clRender();}});
   addEventListener("pagehide",()=>{if(clDirty)clSend(true);});
   document.addEventListener("visibilitychange",()=>{if(document.hidden&&clDirty)clSend(true);});
   addEventListener("online",()=>{if(clDirty)clSend(false);});}
@@ -4740,7 +4866,13 @@ document.addEventListener("click",e=>{const b=e.target.closest("#sheet [data-hg]
    Undo (the arrow at the top) and Reset (the foot of the panel, and the data sheet) are in the "undo and reset" part. */
 const DRAG_STEPS=110;
 /* the live view's height: room for the controls below matters more than a tall chart on a short phone */
-const VIEW_H=w=>Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
+const VIEW_H=w=>shortUp()?Math.max(90,Math.min(w*0.46,innerHeight*0.17)):Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
+/* a phone held upright with little height (a small one, or the browser's bars showing): the chart is shorter, and the rows
+   above it scroll away with the page, so the controls keep some room (pinTop). A late job used to leave them none (1.9.1.3) */
+const shortUp=()=>innerHeight<700&&innerHeight>innerWidth;
+function pinTop(){const st=$("dzStick"),v=DZ.on3d?$("dz3d"):$("dzCv");
+  DZ.tuck=shortUp()&&!document.body.classList.contains("first-fix")?Math.max(0,v.offsetTop-4):0;
+  st.style.top=DZ.tuck?`calc(${-DZ.tuck}px + var(--safeT))`:"";}
 const DZ={d:null,tab:"grain",view:"curves",scrub:0.5,res:null,fl:null,raf:0,fast:null,inited:false,tGrain:20,predSlot:"ref",geom:null,insp:false,inspT:0,
   hist:[],histKey:null,dragSnap:null,was:null};   // was: {f, run}, the curves from before the last change
 const HOLD_MS=380,HOLD_STEP=60;   // holding a slider's - or + button
@@ -4753,6 +4885,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const getF=(d,f)=>f.split(".").reduce((o,k)=>o[k],d);
 function setF(d,f,v){const k=f.split(".");let o=d;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;}
 const r1=v=>Math.round(v*10)/10;
+const f1=v=>Math.floor(v*10+1e-6)/10;   // rounded down: a limit the motor check compares with, which must never round past it
 
 /* ---- the controls on each tab, as data. type: pick (cards), seg (segmented buttons), step (- n +), slide ---- */
 function controls(tab,d){
@@ -4766,10 +4899,10 @@ function controls(tab,d){
     {f:"grain.segLen",type:"slide",label:cored?"Segment length":"Piece length",g:"web",unit:"mm",min:10,max:Math.max(60,Math.round(d.case.id*5)),step:1},
     cored&&{f:"grain.coreD",type:"slide",label:"Core diameter",g:"core",unit:"mm",min:2,max:r1(od-(sh.ls?4:3)),step:0.5},
     u("pts")&&{f:"grain.pts",type:"step",label:gs==="star"?"Points":gs==="finocyl"?"Fins":"Slots",g:"starPoints",min:gs==="star"?3:2,max:12},
-    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:r1(room),step:0.5},
+    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:f1(room),step:0.5},
     u("ptW")&&{f:"grain.ptW",type:"slide",label:gs==="finocyl"?"Fin width":"Slot width",g:"slotWidth",unit:"mm",min:1,max:r1(Math.max(1.5,d.grain.coreD)),step:0.5},
     u("finLen")&&{f:"grain.finLen",type:"slide",label:"Finned length (aft end)",g:"finLength",unit:"mm",min:5,max:Math.max(6,d.grain.segLen),step:1},
-    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:r1(room),step:0.5}
+    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:f1(room),step:0.5}
   ].filter(Boolean);
   if(tab==="nozzle")return[
     {f:"nozzle.mat",type:"pick",label:"Throat material",g:"throatMat",items:S.THROATS,
@@ -4806,7 +4939,7 @@ function clampDesign(d){
   const od=c.id-2*c.linerThk;
   const sh=BURN_SIM.GRAIN_SHAPES[g.shape];BURN_SIM.normDesign(d);
   if(g.shape!=="end"){g.coreD=Math.max(2,Math.min(g.coreD,r1(od-(sh&&sh.ls?4:3))));z.throatD=Math.min(z.throatD,r1(g.coreD-0.5));}
-  if(sh&&sh.ls){const room=Math.max(1,r1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
+  if(sh&&sh.ls){const room=Math.max(1,f1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
     g.ptLen=Math.max(1,Math.min(g.ptLen,room));g.offset=Math.max(0,Math.min(g.offset,room));g.ptW=Math.max(1,Math.min(g.ptW,g.coreD));
     g.finLen=Math.max(5,Math.min(g.finLen,g.segLen));if(g.shape==="star")g.pts=Math.max(3,g.pts);}
   else z.throatD=Math.min(z.throatD,r1(od-1));
@@ -4925,7 +5058,7 @@ function drawAll(){
     $("dzFlags").innerHTML=r.errors.map(e=>`<button type="button" class="flag crit" data-fix="${e.field}">${esc(e.text)}</button>`).join("");
     const cv=$("dzCv"),{c,W,H}=BURN_VIS.fit(cv,VIEW_H);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--muted");
     c.font="14px "+getComputedStyle(document.documentElement).getPropertyValue("--ui");c.textAlign="center";c.fillText("This motor can't be built yet.",W/2,H/2);
-    $("dzScrubV").textContent="";markErrors();drawGo();firstBench();return;}
+    $("dzScrubV").textContent="";markErrors();drawGo();firstBench();pinTop();return;}
   const s=r.sum,m=r.motor;
   $("dzDes").textContent=s.designation;
   const sfCls=s.sf<1?"crit":s.sf<BURN_SIM.TUNING.sfWarn?"warn":"good";
@@ -4938,7 +5071,7 @@ function drawAll(){
     s.warnings.map((w,i)=>`<button type="button" class="flag ${w.sev}" data-warn="${i}">${esc(FLAG_SHORT[w.key]||w.key)}</button>`).join("")+
     fc.warn.map((w,i)=>`<button type="button" class="flag warn" data-fwarn="${i}">${esc(w.short)}</button>`).join("")
     :`<span class="flag ok">No warnings</span>`;
-  drawView();markErrors();drawGo();drawRocket();firstBench();
+  drawView();markErrors();drawGo();drawRocket();firstBench();pinTop();
 }
 function drawView(){
   const r=DZ.res;if(!r||!r.ok){dz3dOff();return;}
@@ -4960,7 +5093,7 @@ function drawView(){
 /* the 3D view (1.6): the motor on the hush house's assembly bench, live as you change it, to orbit and zoom. It borrows
    the firing screen's 3D canvas (BURN_VIS.s3.mount) and gives it back when you leave the view or go to fire. The tab
    shows once the 3D stand has loaded (app/gfx.js calls dz3dReady) */
-const VIEW3_H=w=>Math.max(190,Math.min(w*0.62,innerHeight*0.3,320));
+const VIEW3_H=w=>shortUp()?Math.max(120,innerHeight*0.22):Math.max(190,Math.min(w*0.62,innerHeight*0.3,320));
 function dz3dReady(){const b=document.querySelector('#dzView [data-view="3d"]');if(b)b.hidden=!gfx3d();
   if(DZ.view==="3d"&&!$("design").hidden)drawView();}
 function dz3dOff(){if(!DZ.on3d)return;DZ.on3d=false;BURN_VIS.s3.mount(null);$("dz3d").hidden=true;$("dzCv").hidden=false;$("frStand3").hidden=true;}
@@ -4977,11 +5110,11 @@ function dz3dDraw(){
   s3.draw({t:-1,f:0,p:0,still:true});
   $("dzScrubV").textContent=`${s3Len(m)} on the bench`;}
 const s3Len=m=>`${Math.round(m.length*1000)} × ${Math.round(m.diameter*1000)} mm`;
-function setView(v){DZ.view=v;document.querySelectorAll("#dzView [data-view]").forEach(b=>{const on=b.dataset.view===v;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});drawView();}
+function setView(v){DZ.view=v;document.querySelectorAll("#dzView [data-view]").forEach(b=>{const on=b.dataset.view===v;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});drawView();pinTop();}
 
 /* ---- sheets: a warning, the data sheet ---- */
 function warnSheet(w){
-  const c=ctlSpec(w.field),g=GLOSS[w.gloss];
+  const c=ctlSpec(FIRST.on&&FIRST.step==="fix"?FIRST_FIELD:w.field),g=GLOSS[w.gloss];
   openSheet(w.short||FLAG_SHORT[w.key]||"Warning",`<p class="sev ${w.sev}"><b>${w.sev==="crit"?"This will fail.":"Risky."}</b> ${esc(w.text)}</p>
     ${g?`<h3>${esc(g.t)}</h3><p>${esc(g.d)}</p>`:""}
     ${c?`<button type="button" class="btn pri" data-fix="${w.field}">Go to ${esc(c.label.toLowerCase())}</button>`:""}`);}
@@ -5009,12 +5142,13 @@ function dataSheet(){
 
 /* jump to the control a warning or error points at: switch tab, scroll to it, ring it */
 function goToField(f){
+  if(FIRST.on&&FIRST.step==="fix")f=FIRST_FIELD;   // the coached bench has one control: a flag about the wall must not lead away from it
   if(sheetOn())closeSheet();
   DZ.tab=TAB_OF(f);renderPanel();
   const el=document.querySelector(`#dzPanel [data-field="${f}"]`);if(!el)return;
   /* scroll so the control sits just under the sticky top, not hidden behind it */
   const st=$("dzStick"),beside=st.getBoundingClientRect().right<=el.getBoundingClientRect().left;   // sideways, the motor sits beside the controls
-  const top=el.getBoundingClientRect().top+scrollY-(beside?0:st.offsetHeight)-14;
+  const top=el.getBoundingClientRect().top+scrollY-(beside?0:st.offsetHeight-(DZ.tuck||0))-14;
   window.scrollTo({top:Math.max(0,top),behavior:reduced()?"auto":"smooth"});
   el.classList.remove("ring");void el.offsetWidth;el.classList.add("ring");
   const t=el.querySelector("input,button:not(.gl)");if(t)setTimeout(()=>t.focus({preventScroll:true}),reduced()?0:350);}
@@ -5049,12 +5183,13 @@ function initDesigner(){
     if(b.dataset.reset)resetDesign();
     else if(b.dataset.set){const f=b.dataset.set;change(f,b.dataset.v,false);renderPanel();}
     else if(b.dataset.step){const c=ctlSpec(b.dataset.step),v=getF(DZ.d,c.f)+(+b.dataset.by);if(v>=c.min&&v<=c.max){change(c.f,v,false);renderPanel();}}
-    else if(b.dataset.nudge){const c=ctlSpec(b.dataset.nudge),v=Math.max(c.min,Math.min(c.max,+(getF(DZ.d,c.f)+c.step*(+b.dataset.by)).toFixed(2)));change(c.f,v,false);renderPanel();
+    else if(b.dataset.nudge){if(held1&&performance.now()-held1<700){held1=0;return;}
+      const c=ctlSpec(b.dataset.nudge),v=Math.max(c.min,Math.min(c.max,+(getF(DZ.d,c.f)+c.step*(+b.dataset.by)).toFixed(2)));change(c.f,v,false);renderPanel();
       const n=document.querySelector(`[data-nudge="${c.f}"][data-by="${b.dataset.by}"]`);if(n)n.focus({preventScroll:true});}});
   /* hold - or + to keep moving: after HOLD_MS the value runs a step every HOLD_STEP ms, one undo step in all (1.9) */
-  let hold=null;
-  const holdEnd=()=>{if(!hold)return;clearTimeout(hold.id);const h=hold;hold=null;if(h.n){change(h.c.f,getF(DZ.d,h.c.f),false);renderPanel();}};
-  P.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-nudge]");if(!b||e.button)return;holdEnd();
+  let hold=null,held1=0;   // held1: when a hold that moved the value ended, so the click that follows it isn't one step more
+  const holdEnd=()=>{if(!hold)return;clearTimeout(hold.id);const h=hold;hold=null;if(h.n){held1=performance.now();change(h.c.f,getF(DZ.d,h.c.f),false);renderPanel();}};
+  P.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-nudge]");if(!b||e.button)return;holdEnd();held1=0;
     const h=hold={c:ctlSpec(b.dataset.nudge),by:+b.dataset.by,n:0,id:0},inp=b.parentNode.querySelector("input");
     const step=()=>{if(hold!==h)return;const was=getF(DZ.d,h.c.f),v=Math.max(h.c.min,Math.min(h.c.max,+(was+h.c.step*h.by).toFixed(2)));
       if(v!==was){h.n++;change(h.c.f,v,true);inp.value=getF(DZ.d,h.c.f);refreshReadouts();}h.id=setTimeout(step,HOLD_STEP);};
@@ -5077,7 +5212,7 @@ function initDesigner(){
     e.preventDefault();undo();});
   $("dzSheet").addEventListener("click",dataSheet);
   $("dzBack").addEventListener("click",()=>{if(inCareer())openBoard();else{renderTitle();showScreen("title");}});
-  addEventListener("resize",()=>{if(!$("design").hidden&&DZ.res)drawView();});
+  addEventListener("resize",()=>{if(!$("design").hidden&&DZ.res){drawView();pinTop();}});
 }
 function openDesigner(){
   initDesigner();
@@ -5108,15 +5243,33 @@ function showScreen(id){
   anScreen(was,id);   // leaving the title into play (app/analytics.js)
   document.body.classList.toggle("has-go",id==="design");
   window.scrollTo(0,0);
-  if(id!=="title"&&!(history.state&&history.state.brnScreen)){try{history.pushState({brnScreen:1},"");}catch(e){}}
+  /* one entry is enough: a sheet's entry above a screen's is left for the next sheet, one above the title becomes the screen's */
+  const hs=history.state||{};
+  if(id!=="title"&&!hs.brnScreen&&!hs.over){try{history[hs.brnSheet?"replaceState":"pushState"]({brnScreen:1},"");}catch(e){}}
   if(id==="board")renderBoard();
   if(id==="title")renderTitle();
   if(id==="design"&&DZ.view==="3d"&&DZ.res)drawView();
 }
-window.addEventListener("popstate",e=>{if(sheetOn())return;if(e.state&&e.state.brnScreen)return;
-  const cur=curScreen();if(cur==="title")return;
-  const p=parentScreen(cur);if(p==="fire"){try{history.pushState({brnScreen:1},"");}catch(err){}return;}
-  if(p==="logbook")openLogbook();else showScreen(p);if(p==="design"&&DZ.res)drawAll();});
+/* one press does one thing: with a sheet open it only closes the sheet; without one it goes up a level, even when a closed
+   sheet's entry was still on top (1.9.1.3; two listeners used to answer the same press) */
+window.addEventListener("popstate",e=>{const st=e.state||{},cur=curScreen(),keep=()=>{if(!st.brnScreen)try{history.pushState({brnScreen:1},"");}catch(err){}};
+  if(sheetOn()){closeSheet();if(cur!=="title")keep();return;}
+  if(cur==="title"||st.brnSheet)return;
+  const p=parentScreen(cur);if(p==="fire"){keep();return;}
+  if(p==="logbook")openLogbook();else if(p==="board")openBoard();else if(p==="design")toBench();else showScreen(p);
+  if(p==="title"&&st.brnScreen)history.back();});
+/* back to the bench from the report or a hint. On the coached first firing that is the coached bench, or, once it has
+   passed, the way on: the plain bench has never been set up then, and nothing on it would answer (1.9.1.3) */
+function toBench(){
+  if(FIRST.on){const L=GAME.last;if(L&&L.out&&L.out.done)firstEnd();else firstFix();return;}
+  showScreen("design");drawAll();}
+/* the big buttons sit in the same place on one screen after another, so a double tap pressed the next one too (Fire, then
+   Abort). The second tap is ignored: same spot, a moment later, another button (1.9.1.3) */
+const FOOT_MS=400,FOOT_PX=60;let footTap={t:-FOOT_MS};
+document.addEventListener("click",e=>{const now=performance.now(),b=e.target.closest("button"),l=footTap;
+  if(b&&b!==l.b&&now-l.t<FOOT_MS&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<FOOT_PX&&b.matches(".fr-act button,.rp-dock button,#guideGo,.first-fix #dzFire")){
+    e.preventDefault();e.stopImmediatePropagation();return;}
+  footTap={t:now,x:e.clientX,y:e.clientY,b};},true);
 /* ===================== app/scatter.js: the scatter predictor on the bench (1.4) =====================
    Kelbo's rules (14 November 2026): a facility, the Computing room (data/career.js); always on in the Sandbox, never in
    the Daily Spec; the free bench has it once the saved career owns the room. With it switched on (the Scatter button
@@ -5216,7 +5369,12 @@ function bandText(s){const i=BURN_SIM.SPEC_INFO[s.k],u=i.unit==="%"?"%":i.unit==
   return s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}${u}`:s.hi!=null?`${s.hi}${u} or less`:`${s.lo}${u} or more`;}
 /* the band alone, for the bench's bottom bar: "180–280", "1.8 or less", "180 or more" */
 const bandShort=s=>s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}`:s.hi!=null?`${s.hi} or less`:`${s.lo} or more`;
-const fmtSpec=(k,v)=>{const i=BURN_SIM.SPEC_INFO[k];return(+v).toFixed(k==="I"&&v>=100?0:i.dp);};
+/* a spec number to its usual places. band ({lo, hi}): when rounding would move the number to the other side of a limit
+   ("54 N; the spec asked for 42–54"), it gets more places until the two agree */
+function fmtSpec(k,v,band){const inside=x=>!band||(band.lo==null||x>=band.lo)&&(band.hi==null||x<=band.hi);
+  let dp=k==="I"&&v>=100?0:BURN_SIM.SPEC_INFO[k].dp,t=(+v).toFixed(dp);
+  while(dp<4&&inside(+t)!==inside(v))t=(+v).toFixed(++dp);
+  return t;}
 /* money: "2 500 cr", "−1 200 cr" (a thin space between thousands, a real minus sign) */
 function fmtCr(v){v=Math.round(+v||0);return(v<0?"−":"")+String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" cr";}
 /* the bench's design is the saved object itself, so edits save with save() */
@@ -5237,7 +5395,7 @@ function drawGo(){
   const st=c&&typeof c.stand==="string"?BURN_SIM.STANDS[c.stand]:null,vac=st&&st.pAmb!=null?` · ${(st.pAmb/1000).toFixed(0)} kPa`:"";
   const tl=(DZ.predSlot==="ref"?degC(20):slotLabel(DZ.predSlot))+vac;
   let checks="";
-  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
+  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v,k)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
   else if(c)checks=`<span class="ck no">Can't be built</span>`;
   else checks=`<span class="ck">Free design, no client</span>`;
   $("dzGo").innerHTML=`<div class="go-l"><button type="button" class="temp mono" id="dzTemp"${locked?" disabled":""} aria-label="Predict at ${tl}${locked?" (this contract fires then)":", tap to change"}">${esc(tl)}${locked?"":" ▾"}</button>${c?`<button type="button" class="cks" id="dzCks" aria-label="The job's spec: tap to open">${checks}</button>`:`<div class="cks">${checks}</div>`}</div>
@@ -5253,7 +5411,7 @@ function jobSheet(){
   const c=GAME.contract;if(!c)return;const r=DZ.res,S_=BURN_SIM;
   const got=r&&r.ok?S_.specCheck(c.spec,benchSum(),r.motor):null;
   const rows=c.spec.map((s,i)=>{const k=got&&got[i],u=S_.SPEC_INFO[s.k];
-    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
+    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v,k)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
   const sl=c.slot&&S_.SLOTS[c.slot],st=typeof c.stand==="string"?S_.STANDS[c.stand]:null,more=[];
   if(c.lot&&!c.daily)more.push(`Delivered as a lot: <b>${S_.CAREER.lot.n} motors, ${S_.CAREER.lot.need} must pass</b>`);
   if(sl)more.push(sl.hut?`Conditioned in the climate plant to <b class="mono">${degC(slotT(c.slot))}</b>`:`Fired at <b>${esc(sl.name.toLowerCase())}</b> <span class="mono">(${degC(slotT(c.slot))})</span>`);
@@ -5339,7 +5497,7 @@ function startFiring(slot,lot){
     lot=!!(lot&&c.lot);
     const bill=BURN_SIM.firingCost(c.stand,r.motor,d,slot,!!c.flight,lot?BURN_SIM.CAREER.lot.n:1);
     if(!BURN_SIM.canAfford(car,bill.total)){toast("The bank won't cover this firing.");return;}
-    const before=clone(car),n=job.n+1,seed=BURN_SIM.fireSeed(car,c.id,n),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
+    const before=clone(car),n=job.n+1,seed=BURN_SIM.nextSeed(car,c.id),rate=BURN_SIM.CAREER.logRate[car.bunker]||BURN_SIM.CAREER.logRate[0];
     const fires=lot?BURN_SIM.fireLot(d,BURN_SIM.standCond(c,{tGrain:tG,logRate:rate}),seed):[shoot(c,d,{tGrain:tG,logRate:rate},seed)],f=fires[0];
     if(!f.ok){toast("This motor can't be built.");return;}
     const g=lot?BURN_SIM.gradeLot(c,fires):BURN_SIM.grade(c,f),out=BURN_SIM.settle(car,c,g,bill.total,{lot});
@@ -5436,7 +5594,7 @@ function newCareerSheet(){
     closeSheet();renderTitle();if(firstWanted()){firstStart(true);return;}openBoard();toast(`${name} signs the lease on Stand 3.`);});}
 
 /* ---- the board ---- */
-function openBoard(){GAME.contract=null;renderBoard();showScreen("board");buRemind();coachBoard();}
+function openBoard(){GAME.contract=null;renderBoard();showScreen("board");buRemind();if(S.career&&S.career.unnamed)firstName();else coachBoard();}
 function dueText(car,job){const left=job.due-car.day;
   if(left>1)return`${left} range days left`;if(left===1)return"due tomorrow";if(left===0)return"due today";
   const ls=BURN_SIM.lateShare(job,car.day);return`${ls.late} day${ls.late>1?"s":""} late · pay ${Math.round(ls.mul*100)}%`;}
@@ -5444,9 +5602,10 @@ function specList(c,o){const sl=c.slot&&BURN_SIM.SLOTS[c.slot],tG=sl&&BURN_SIM.s
   return`<ul class="wo-spec">${c.lot&&!(o&&o.practice)?`<li><button type="button" class="gl" data-g="lotTest">Delivered as a lot</button> <b>${BURN_SIM.CAREER.lot.n} motors, ${BURN_SIM.CAREER.lot.need} must pass</b></li>`:""}${c.spec.map(s=>`<li><button type="button" class="gl" data-g="${BURN_SIM.SPEC_INFO[s.k].gloss||"impulse"}">${esc(BURN_SIM.SPEC_INFO[s.k].name)}</button> <b class="mono">${esc(bandText(s))}</b></li>`).join("")}
     ${sl?sl.hut?`<li>Conditioned in the climate plant to <b class="mono">${degC(tG)}</b></li>`:`<li>Fired at <b>${sl.name.toLowerCase()}</b> <span class="mono">(${degC(tG)})</span></li>`:""}
     ${c.flight?`<li>Flies from the <b>launch rail</b> with a <b class="mono">${c.flight.payload} kg</b> payload</li>`:BURN_SIM.STANDS[c.stand].pAmb!=null?`<li>Fires in the <button type="button" class="gl" data-g="altChamber">altitude chamber</button>, at <b class="mono">${(BURN_SIM.STANDS[c.stand].pAmb/1000).toFixed(0)} kPa</b></li>`:c.stand!=="s3"?`<li>On <b>${esc(BURN_SIM.STANDS[c.stand].name)}</b></li>`:""}</ul>`;}
-/* an empty board can skip ahead, free, to the day the next repeat order comes back (Kelbo, 13 November 2026) */
-function waitCard(car,held){const d=BURN_SIM.nextWork(car);if(d===null)return"";const n=d-car.day;
-  return`<div class="row"><button type="button" class="btn" id="bdWait">Wait for orders · ${n} day${n>1?"s":""}</button></div>
+/* an empty board can skip ahead, free, to the day the next repeat order comes back (Kelbo, 13 November 2026). short: the
+   board has work, but none the money covers */
+function waitCard(car,held,short){const d=BURN_SIM.nextWork(car);if(d===null)return"";const n=d-car.day;
+  return`${short?`<p>You can't pay for any of these yet. A smaller job is on its way back.</p>`:""}<div class="row"><button type="button" class="btn" id="bdWait">Wait for orders · ${n} day${n>1?"s":""}</button></div>
     <p class="hint">Repeat orders come back on day ${d}. Waiting costs nothing${held?", but the jobs in hand keep their due days":""}.</p>`;}
 /* what an empty board suggests next, by how far the career has come */
 function emptyHint(car){const S_=BURN_SIM;
@@ -5479,7 +5638,7 @@ function renderBoard(){
     <div><dt><button type="button" class="gl" data-g="reputation">Reputation</button></dt><dd class="mono">${car.rep}</dd></div></dl>
     <div class="row"><button type="button" class="btn sm" id="bdLog">Logbook</button><button type="button" class="btn sm" id="bdFac">Facilities</button><button type="button" class="btn sm" id="bdSaves">Saves</button></div>${nextLease(car)}</section>`;
   if(car.won&&!car.wonSeen)h+=wonCard(car);
-  if(broke)h+=`<section class="card broke"><h3 class="sign">Out of money</h3><p>The bank has stopped lending: not even the smallest motor on your stand can be paid for. Restart tier ${car.tier} with ${fmtCr(S_.CAREER.startMoney[car.tier])} (your jobs in hand are dropped; reputation, facilities and finished work stay), or start a new career.</p>
+  if(broke)h+=`<section class="card broke"><h3 class="sign">Out of money</h3><p>The bank has stopped lending: not even the smallest job on your stand can be paid for. Restart tier ${car.tier} with ${fmtCr(S_.CAREER.startMoney[car.tier])} (your jobs in hand are dropped; reputation, facilities and finished work stay), or start a new career.</p>
     <div class="row"><button type="button" class="btn pri" id="bdRestart">Restart tier ${car.tier}</button><button type="button" class="btn" id="bdNew">New career</button></div></section>`;
   h+=`<h3 class="bd-h">Jobs in hand <span class="hint">${jobs.length} of ${S_.CAREER.maxJobs}</span></h3>`;
   h+=jobs.length?jobs.map(id=>{const c=S_.contractById(id),j=car.jobs[id],late=car.day>j.due;
@@ -5489,11 +5648,11 @@ function renderBoard(){
       <div class="row"><button type="button" class="btn pri" data-take="${id}">To the bench</button><button type="button" class="btn sm" data-drop="${id}">Drop</button></div></article>`;}).join("")
     :`<p class="hint">No jobs in hand. Take one from the board below.</p>`;
   h+=`<h3 class="bd-h">On the board</h3>`;
-  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id];
+  h+=offers.length?offers.map(c=>{const why=S_.canTake(car,c.id),rep=car.done[c.id],was=car.dropped&&car.dropped[c.id];
     return`<article class="wo card"><header><span class="site">${esc(c.client)}</span>${rep?`<span class="tag">Repeat order</span>`:c.tier>1?`<span class="tag">Tier ${c.tier}</span>`:""}</header>
       <h3>${esc(c.title)}</h3><p>${esc(c.brief)}</p>${specList(c)}
-      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${c.days} range days to deliver${bestBadge(c.id)}</p>
-      <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")
+      <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${was?`you dropped this one: ${esc(dueText(car,was))}`:`${c.days} range days to deliver`}${bestBadge(c.id)}</p>
+      <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")+(S_.boardShort(car)?waitCard(car,jobs.length,true):"")
     :`<p class="hint">Nothing new on the board today. ${emptyHint(car)}</p>${waitCard(car,jobs.length)}`;
   $("bdList").innerHTML=h;}
 function initBoard(){
@@ -5505,7 +5664,7 @@ function initBoard(){
     else if(b.id==="bdWon"){car.wonSeen=1;save(true);renderBoard();}
     else if(b.id==="bdWait"){const n=BURN_SIM.waitForWork(car);save(true);renderBoard();toast(`${n} day${n>1?"s":""} on: day ${car.day}. New orders are on the board.`);}
     else if(b.dataset.drop){const c=BURN_SIM.contractById(b.dataset.drop);
-      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
+      if(confirm(`Drop "${c.title}"? It goes back on the board; the money spent on it is gone, and its deadline keeps running.`)){BURN_SIM.dropJob(car,c.id);save(true);renderBoard();}}});
   $("lgBack").addEventListener("click",openBoard);
   $("lgList").addEventListener("click",e=>{const b=e.target.closest("[data-log]");if(!b)return;const en=S.career.log.find(x=>x.no===+b.dataset.log);if(en)replayFiring(en);});}
 
@@ -5571,7 +5730,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");
    What it keeps, in the save (app/save.js):
      S.daily     = {date, n (firings today), best ("A" "B" "C" or null), bestN (the firing that got it), marks (one
                     character per firing: A, B, C or x for a fail), design (today's bench)}; a new date starts it over
-     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings)}}, the last 60 days, for the streak
+     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings), s (the streak that day, once it has a pass)}}, the
+                   last 60 days. The streak itself can be longer: s carries it on past the days kept (1.9.1.3)
    The firing seed is "daily/<date>/<n>", so everyone's third firing of a day rolls the same dice.
    Sharing sends a short text (the number, the grade, the run of marks) through the phone's share sheet, or copies it. */
 const DAILY_HIST_MAX=60,DAILY_URL="https://burnrate.longlight.games/";
@@ -5590,15 +5750,15 @@ function dailyRecord(c,g){
   const st=dailyState(c);st.n++;st.marks=(st.marks+(g.pass?g.letter:"x")).slice(-40);
   if(g.pass&&(LETTER_RANK[g.letter]||0)>(LETTER_RANK[st.best]||0)){st.best=g.letter;st.bestN=st.n;}
   S.dailyHist=S.dailyHist||{};S.dailyHist[c.daily]={l:st.best,n:st.n};
+  if(st.best){const[y,m,d]=c.daily.split("-");S.dailyHist[c.daily].s=1+streakTo(new Date(+y,m-1,d-1));}
   const keys=Object.keys(S.dailyHist).sort();while(keys.length>DAILY_HIST_MAX)delete S.dailyHist[keys.shift()];
   return st;}
 /* days in a row with a pass, counting back from today (or from yesterday, if today has no pass yet) */
-function dailyStreak(){
-  const h=S.dailyHist||{},d=new Date();let n=0;
+function streakTo(d){const h=S.dailyHist||{};let n=0;
   const key=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
-  if(!(h[key(d)]&&h[key(d)].l))d.setDate(d.getDate()-1);
-  while(h[key(d)]&&h[key(d)].l){n++;d.setDate(d.getDate()-1);}
+  for(let e=h[key(d)];e&&e.l;e=h[key(d)]){if(e.s>0)return n+e.s;n++;d.setDate(d.getDate()-1);}
   return n;}
+function dailyStreak(){const d=new Date(),t=(S.dailyHist||{})[todayStr()];if(!(t&&t.l))d.setDate(d.getDate()-1);return streakTo(d);}
 const KIT_NAMES=c=>[["Grades",c.kit.props,BURN_SIM.PROPELLANTS],["Grain shapes",c.kit.shapes,BURN_SIM.GRAIN_SHAPES],["Case materials",c.kit.cases,BURN_SIM.CASES],
   ["Liners",c.kit.liners,BURN_SIM.LINERS],["Throats",c.kit.throats,BURN_SIM.THROATS]];
 /* the order sheet: the brief, the spec, the kit and how today is going */
@@ -5618,9 +5778,9 @@ function openDaily(){
   GAME.mode="daily";benchOpen(c,st.design,BURN_SIM.slotTemp(c.slot,c,20),c.slot);
   dailySheet(true);}
 function shareDaily(){
-  const st=S.daily,c=dailyToday();if(!st||!c||st.date!==c.daily||!st.n)return;
+  const st=S.daily;if(!st||!st.n)return;   // the day that was fired, whatever day it is now: the report can be shared past midnight
   const marks=st.marks.split("").map(m=>m==="x"?"✗":m).join(" ");
-  const text=`Burn Rate · Daily Spec No. ${c.no}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
+  const text=`Burn Rate · Daily Spec No. ${BURN_SIM.dailyNo(st.date)}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
   const copied=()=>toast("Copied. Paste it anywhere.");
   if(navigator.share){navigator.share({text}).catch(()=>{});return;}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(copied,()=>toast(text,6000));return;}
@@ -5736,7 +5896,7 @@ function hintButton(){const c=GAME.contract;if(!hintOpen())return"";
 
 /* the problem, in words */
 function hintIssue(x){if(!x)return"";const I=BURN_SIM.SPEC_INFO;
-  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
+  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v,x)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
     return x.dir==="low"?`${i.name} is short: ${v} predicted, and the job asks for ${band}.`:x.dir==="high"?`${i.name} is over: ${v} predicted, and the job asks for ${band}.`
       :`${i.name} is inside the spec but close to its edge (${v} for ${band}), so the real motor's scatter can push it out.`;}
   if(x.kind==="flag")return`${FLAG_SHORT[x.key]||"A warning"}: ${x.text}`;
@@ -5784,7 +5944,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("#sheet [data-hint],#sheet [data-hintgo],#rpHint");if(!b)return;
   if(b.id==="rpHint"){askHint("free");return;}
   if(b.dataset.hint){askHint(b.dataset.hint);return;}
-  const f=b.dataset.hintgo;closeSheet();if($("design").hidden){showScreen("design");drawAll();}goToField(f);});
+  const f=b.dataset.hintgo;closeSheet();if($("design").hidden)toBench();goToField(f);});
 /* ===================== app/feel.js: how the big moments feel (1.9) =====================
    Looks, sound, touch and timing on the firing screen only: nothing here changes a firing, a grade or the money, which
    are all settled before the countdown starts. app/firing.js calls in once a frame.
@@ -5826,7 +5986,7 @@ function flRows(L){
   if(L.lot)return L.lot.gl.grades.map((g,i)=>({name:`Motor ${i+1}`,ask:"",got:g.pass?g.letter:"",ok:g.pass}));
   if(!L.c)return[];
   const ks=L.g&&L.g.checks&&L.g.checks.length?L.g.checks:BURN_SIM.specCheck(L.c.spec,L.f.meas.sum,L.f.motor);
-  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
+  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v,k)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
 /* a new firing: the spec listed, nothing checked, no stamp */
 function flSpec(L){
   Object.assign(FL,{kick:0,at:performance.now(),beat:0,rows:flRows(L),shown:0,from:0,stamped:false});
@@ -5898,7 +6058,8 @@ function setupFiring(){
   FR.fPk=Math.max(1,...f.plog.f);FR.pPk=1;for(const p of f.log.p)if(p>FR.pPk)FR.pPk=p;
   Object.assign(SND,{c:0,armed:false,lit:false,boom:false,out:false,saved:false});BURN_SOUND.stop();flSpec(L);$("frFire").hidden=true;
   const dur=Math.max(2,Math.min(7,FR.tEnd));FR.sp=FR.tEnd/dur;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  /* until it is lit the label goes by the prediction: the real speed would give a burst away while there is still an Abort */
+  const tP=f.plog.t[f.plog.t.length-1];$("frSpeed").textContent=spText(tP/Math.max(2,Math.min(7,tP)));
   $("frNext").hidden=true;$("frAbort").hidden=false;$("frAbort").disabled=false;$("frReplay").hidden=true;$("frPlume").hidden=true;$("frSlow").hidden=true;
   /* 3D when it's ready; otherwise start fetching it for next time and draw this one in 2D */
   FR.d3=gfx3d();if(!FR.d3)gfxLoad();else dz3dOff();   // the bench view gives the 3D canvas back
@@ -5906,6 +6067,8 @@ function setupFiring(){
   if(FR.d3)setup3d(L);
   const fl=f.failure;FR.replayed=false;FR.rp0=fl&&fl.destructive?Math.max(0,fl.t-REPLAY_PRE):-1;FR.rp1=fl&&fl.destructive?fl.t+REPLAY_POST:-1;
 }
+/* the playback speed in words */
+const spText=sp=>sp<0.85?`slowed ×${sp.toFixed(2)}`:sp>1.15?`sped up ×${sp.toFixed(1)}`:"real time";
 function openFiring(){
   const L=GAME.last;setupFiring();BURN_SOUND.chirp(false);
   FR.phase=reduced()?"burn":"count";FR.t0=performance.now();
@@ -5928,7 +6091,8 @@ function setup3d(L){
   BURN_VIS.s3.setup(o);}
 function frameFiring(now){
   const L=GAME.last;if(!L||$("fire").hidden){FR.phase="idle";playing3d(false);BURN_SOUND.stop();return;}
-  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0playing3d(true);
+  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0
+  playing3d(true);
   if(FR.phase==="replay"){const t=FR.rp0+el*REPLAY_SP;drawFiring(Math.min(t,FR.rp1),still);sndAt(Math.min(t,FR.rp1),true);flShake(now,0,0);
     if(t<FR.rp1)FR.raf=requestAnimationFrame(frameFiring);else endReplay();return;}
   if(FR.phase==="count"){
@@ -5943,7 +6107,7 @@ function frameFiring(now){
     drawFiring(-1,still,FIRST.on?null:el/(FR.pre+FIRE_COUNT*COUNT_STEP+0.25));   // the last argument: how far through the countdown (the hush house's fly-in; the coached first firing is already at the stand)
     if(ec>=FIRE_COUNT*COUNT_STEP+0.25){FR.phase="burn";FR.t0=now;$("frCount").hidden=true;}
     FR.raf=requestAnimationFrame(frameFiring);return;}
-  $("frCount").hidden=true;
+  $("frCount").hidden=true;if(FR.phase==="burn")$("frSpeed").textContent=spText(FR.sp);
   const t=frTime(el),tDone=Math.max(FR.tEnd,FR.tFly);
   drawFiring(t,still);sndAt(t,false);
   const lg=f.log,burning=t<=FR.tEnd,i=BURN_VIS.at(lg,Math.min(t,FR.tEnd));
@@ -5964,7 +6128,7 @@ function startReplay(){
   cancelAnimationFrame(FR.raf);FR.raf=requestAnimationFrame(frameFiring);}
 function endReplay(){
   FR.phase="done";$("frStamp").hidden=false;playing3d(false);sndDone();$("frSlow").hidden=true;$("frReplay").hidden=false;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  $("frSpeed").textContent=spText(FR.sp);
   if(FR.d3){const S=BURN_VIS.s3.S;S.shot=FR.shot0||0;S.orbit=null;}
   drawFiring(Math.max(FR.tEnd,FR.tFly)+frAfter(),reduced());}
 /* how jumpy the pressure trace is at sample i, 0 to 1; and when a run goes bang (null: it doesn't) */
@@ -6094,14 +6258,14 @@ function renderReport(){
   const checks=c?g.checks.length?g.checks:BURN_SIM.specCheck(c.spec,ms,m):[];
   const predChecks=c?BURN_SIM.specCheck(c.spec,fly&&f.fpred?Object.assign({},ps,{apogee:f.fpred.apogee}):ps,m):[];
   const rows=checks.map((k,i)=>`<tr><th><button type="button" class="gl" data-g="${k.info.gloss||"impulse"}">${esc(k.info.name)}</button><small>${esc(bandText(k))}</small></th>
-    <td class="mono">${fmtSpec(k.k,predChecks[i].v)}</td><td class="mono"><b class="${fl&&fl.destructive?"":k.ok?"good":"crit"}">${fmtSpec(k.k,k.v)}</b></td><td aria-label="${k.ok?"in spec":"out of spec"}">${fl&&fl.destructive?"–":k.ok?"✓":"✗"}</td></tr>`).join("");
+    <td class="mono">${fmtSpec(k.k,predChecks[i].v,k)}</td><td class="mono"><b class="${fl&&fl.destructive?"":k.ok?"good":"crit"}">${fmtSpec(k.k,k.v,k)}</b></td><td aria-label="${k.ok?"in spec":"out of spec"}">${fl&&fl.destructive?"–":k.ok?"✓":"✗"}</td></tr>`).join("");
   const basic=[["impulse","Total impulse",ps.I.toFixed(1),ms.I.toFixed(1),"N·s"],["thrust","Average thrust",ps.Fav.toFixed(0),ms.Fav.toFixed(0),"N"],
     ["burnTime","Burn time",ps.tb.toFixed(2),ms.tb.toFixed(2),"s"],["pressure","Peak pressure",(ps.Pmax/1e6).toFixed(2),(ms.Pmax/1e6).toFixed(2),"MPa"]]
     .map(([gk,n,a,b,u])=>`<tr><th><button type="button" class="gl" data-g="${gk}">${n}</button><small>${u}</small></th><td class="mono">${a}</td><td class="mono"><b>${b}</b></td><td></td></tr>`).join("");
   /* what went wrong and where to fix it */
   let cause="",fixes=[];
   if(fl){cause=fl.text;fixes=fixes.concat(fl.fix||[]);}
-  else if(c&&!g.pass&&g.why==="spec"){const miss=g.miss||[];cause=miss.map(k=>`${k.info.name} came in at ${fmtSpec(k.k,k.v)} ${k.info.unit}; the spec asked for ${bandText(k)}.`).join(" ");
+  else if(c&&!g.pass&&g.why==="spec"){const miss=g.miss||[];cause=miss.map(k=>`${k.info.name} came in at ${fmtSpec(k.k,k.v,k)} ${k.info.unit}; the spec asked for ${bandText(k)}.`).join(" ");
     for(const k of miss)fixes=fixes.concat(k.info.fix);}
   for(const n of f.notes)fixes=fixes.concat(n.fix||[]);
   if(c&&!g.pass&&g.why==="yield")cause=f.notes.find(n=>n.key==="yield").text;
@@ -6238,9 +6402,9 @@ function initReportTap(){
   for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,()=>{held=false;});}
 function initReport(){
   $("rpBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;showScreen("design");drawAll();goToField(b.dataset.goto);}
-    else if(b.id==="rpBench"){showScreen("design");drawAll();}
-    else if(b.id==="rpAgain"){showScreen("design");drawAll();toStand();}
+    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;toBench();goToField(b.dataset.goto);}
+    else if(b.id==="rpBench")toBench();
+    else if(b.id==="rpAgain"){toBench();toStand();}
     else if(b.id==="rpBoard")openBoard();
     else if(b.id==="rpLog")openLogbook();
     else if(b.id==="rpShare")shareDaily();
@@ -6301,6 +6465,7 @@ function firstStart(named){
   const car=S.career,c=BURN_SIM.contractById(FIRST_JOB);
   if(!c||BURN_SIM.takeJob(car,FIRST_JOB)){openBoard();return;}
   SETTINGS.seen=Object.assign({},SETTINGS.seen,{first:1});saveSettings();
+  if(!named)car.unnamed=1;   // the name on the save is a made-up one until the player has been asked (firstName)
   car.designs[FIRST_JOB]=startDesign(c);save(true);
   Object.assign(FIRST,{on:true,named:!!named});GAME.contract=c;GAME.slot=FIRST_SLOT;
   DZ.d=car.designs[FIRST_JOB];BURN_SIM.normDesign(DZ.d);DZ.predSlot=FIRST_SLOT;DZ.tGrain=slotT(FIRST_SLOT);
@@ -6343,14 +6508,15 @@ function firstFire(){
 /* leave the coaching where it is */
 function firstOff(){if(!FIRST.on)return;FIRST.on=false;FIRST.step="";document.body.classList.remove("first-fix");guideOff();
   if(FR.phase==="armed"){FR.phase="idle";cancelAnimationFrame(FR.raf);playing3d(false);GAME.last=null;}$("frFire").hidden=true;}
-/* done, or skipped: the startup's name (unless it has one), then the work orders */
-function firstEnd(){
-  const ask=!FIRST.named;firstOff();FIRST.named=false;
-  if(ask){openSheet("Name your startup",`<p>Two engineers, a van and a lease on Stand 3. It needs a name on the door.</p>
+/* done, or skipped: the work orders, which ask for the startup's name if nobody has yet */
+function firstEnd(){firstOff();FIRST.named=false;openBoard();}
+/* asked once, on the first work orders (openBoard), even when the game was closed during the coaching. Close takes the
+   name in the box as well (1.9.1.3) */
+function firstName(){openSheet("Name your startup",`<p>Two engineers, a van and a lease on Stand 3. It needs a name on the door.</p>
     <label class="fld"><span>Startup name</span><input type="text" id="fsName" maxlength="28" value="${esc(S.career.name)}" autocomplete="off" spellcheck="false"></label>
     <button type="button" class="btn pri big wide" id="fsGo">Open the work orders</button>`);
-    $("fsGo").addEventListener("click",()=>{S.career.name=cleanName($("fsName").value)||S.career.name;save(true);closeSheet();renderBoard();coachBoard();});}
-  openBoard();}
+  const car=S.career;$("fsGo").addEventListener("click",closeSheet);
+  sheetDone=()=>{if(S.career!==car)return;car.name=cleanName($("fsName").value)||car.name;delete car.unnamed;save(true);if(curScreen()==="board"){renderBoard();coachBoard();}};}
 
 /* ---- the guide: one or two lines and at most one button, placed on the screen it talks about ---- */
 function guide(host,text,btn,go){
@@ -6445,7 +6611,7 @@ async function drawShareCard(L){
   checks.forEach((ck,i)=>{const sx=L0+(i%2)*half,sy=specTop+38+Math.floor(i/2)*18,right=sx+half-(i%2?0:14);
     text(ck.ok?"✓":"✗",sx,sy,`600 13px ${mono}`,ck.ok?good:k.stencil);
     text(ck.info.name,sx+15,sy,`11px ${ui}`,k.ink);const nw=x.measureText(ck.info.name).width;
-    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
+    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v,ck)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v,ck);
     text(r,right,sy,`12.2px ${mono}`,k.muted,"right");});
   /* the RSO signs it; the game's name and address at the foot */
   q.forEach((t,i)=>text(t,L0,yQ-(q.length-1-i)*15,`12px ${ui}`,k.ink));

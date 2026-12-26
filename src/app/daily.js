@@ -5,7 +5,8 @@
    What it keeps, in the save (app/save.js):
      S.daily     = {date, n (firings today), best ("A" "B" "C" or null), bestN (the firing that got it), marks (one
                     character per firing: A, B, C or x for a fail), design (today's bench)}; a new date starts it over
-     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings)}}, the last 60 days, for the streak
+     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings), s (the streak that day, once it has a pass)}}, the
+                   last 60 days. The streak itself can be longer: s carries it on past the days kept (1.9.1.3)
    The firing seed is "daily/<date>/<n>", so everyone's third firing of a day rolls the same dice.
    Sharing sends a short text (the number, the grade, the run of marks) through the phone's share sheet, or copies it. */
 const DAILY_HIST_MAX=60,DAILY_URL="https://burnrate.longlight.games/";
@@ -24,15 +25,15 @@ function dailyRecord(c,g){
   const st=dailyState(c);st.n++;st.marks=(st.marks+(g.pass?g.letter:"x")).slice(-40);
   if(g.pass&&(LETTER_RANK[g.letter]||0)>(LETTER_RANK[st.best]||0)){st.best=g.letter;st.bestN=st.n;}
   S.dailyHist=S.dailyHist||{};S.dailyHist[c.daily]={l:st.best,n:st.n};
+  if(st.best){const[y,m,d]=c.daily.split("-");S.dailyHist[c.daily].s=1+streakTo(new Date(+y,m-1,d-1));}
   const keys=Object.keys(S.dailyHist).sort();while(keys.length>DAILY_HIST_MAX)delete S.dailyHist[keys.shift()];
   return st;}
 /* days in a row with a pass, counting back from today (or from yesterday, if today has no pass yet) */
-function dailyStreak(){
-  const h=S.dailyHist||{},d=new Date();let n=0;
+function streakTo(d){const h=S.dailyHist||{};let n=0;
   const key=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
-  if(!(h[key(d)]&&h[key(d)].l))d.setDate(d.getDate()-1);
-  while(h[key(d)]&&h[key(d)].l){n++;d.setDate(d.getDate()-1);}
+  for(let e=h[key(d)];e&&e.l;e=h[key(d)]){if(e.s>0)return n+e.s;n++;d.setDate(d.getDate()-1);}
   return n;}
+function dailyStreak(){const d=new Date(),t=(S.dailyHist||{})[todayStr()];if(!(t&&t.l))d.setDate(d.getDate()-1);return streakTo(d);}
 const KIT_NAMES=c=>[["Grades",c.kit.props,BURN_SIM.PROPELLANTS],["Grain shapes",c.kit.shapes,BURN_SIM.GRAIN_SHAPES],["Case materials",c.kit.cases,BURN_SIM.CASES],
   ["Liners",c.kit.liners,BURN_SIM.LINERS],["Throats",c.kit.throats,BURN_SIM.THROATS]];
 /* the order sheet: the brief, the spec, the kit and how today is going */
@@ -52,9 +53,9 @@ function openDaily(){
   GAME.mode="daily";benchOpen(c,st.design,BURN_SIM.slotTemp(c.slot,c,20),c.slot);
   dailySheet(true);}
 function shareDaily(){
-  const st=S.daily,c=dailyToday();if(!st||!c||st.date!==c.daily||!st.n)return;
+  const st=S.daily;if(!st||!st.n)return;   // the day that was fired, whatever day it is now: the report can be shared past midnight
   const marks=st.marks.split("").map(m=>m==="x"?"✗":m).join(" ");
-  const text=`Burn Rate · Daily Spec No. ${c.no}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
+  const text=`Burn Rate · Daily Spec No. ${BURN_SIM.dailyNo(st.date)}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
   const copied=()=>toast("Copied. Paste it anywhere.");
   if(navigator.share){navigator.share({text}).catch(()=>{});return;}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(copied,()=>toast(text,6000));return;}

@@ -25,6 +25,8 @@ function careerOk(c){
   if("designs"in c&&!isObj(c.designs))return false;
   if("retender"in c&&!isObj(c.retender))return false;
   if("won"in c&&!isNum(c.won))return false;
+  if("shots"in c&&!(isObj(c.shots)&&Object.values(c.shots).every(isNum)))return false;
+  if("dropped"in c&&!(isObj(c.dropped)&&Object.values(c.dropped).every(j=>isObj(j)&&isNum(j.due)&&isNum(j.n))))return false;
   for(const id in c.jobs){const j=c.jobs[id];if(!isObj(j)||!isNum(j.due)||!isNum(j.pay)||!isNum(j.n))return false;}
   /* the stands it leases and each logbook line name things the game has (1.7.1.1): a stand that isn't one stopped the
      work orders opening, a slot that isn't one stopped the logbook, and a line's lot is how many firings its report
@@ -34,11 +36,11 @@ function careerOk(c){
   return true;}
 const ownKey=(o,k)=>typeof k==="string"&&Object.prototype.hasOwnProperty.call(o,k);
 const logOk=e=>isObj(e)&&ownKey(BURN_SIM.SLOTS,e.slot)&&(e.lot==null||Number.isInteger(e.lot)&&e.lot>=1&&e.lot<=BURN_SIM.CAREER.lot.n);
-/* the Daily Spec's state (app/daily.js): today's run and the last 60 days' best grades */
+/* the Daily Spec's state (app/daily.js): today's run and the last 60 days' best grades (s: the streak that day) */
 function dailyOk(o){return o==null||isObj(o)&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&isNum(o.n)&&isNum(o.bestN)&&typeof o.marks==="string"&&
   (o.best==null||/^[ABC]$/.test(o.best))&&isObj(o.design)&&designOk(o.design);}
 function dailyHistOk(h){if(h==null)return true;if(!isObj(h))return false;
-  for(const k in h){const e=h[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!isObj(e)||!isNum(e.n)||!(e.l==null||/^[ABC]$/.test(e.l)))return false;}return true;}
+  for(const k in h){const e=h[k];if(!/^\d{4}-\d{2}-\d{2}$/.test(k)||!isObj(e)||!isNum(e.n)||e.s!=null&&!isNum(e.s)||!(e.l==null||/^[ABC]$/.test(e.l)))return false;}return true;}
 function sandboxOk(o){if(o==null)return true;if(!isObj(o)||!isObj(o.designs)||!isNum(o.n))return false;
   for(const k in o.designs)if(!isObj(o.designs[k])||!designOk(o.designs[k]))return false;return true;}
 /* a design holds numbers and table ids, nothing else (1.7.0.1): a number saved as text ("2" plus anything) is refused,
@@ -71,10 +73,33 @@ function hydrate(o){
   S=Object.assign(freshSave(),{career:o.career||null,free:o.free||null,freeN:isNum(o.freeN)?o.freeN:0,lastBackup:isNum(o.lastBackup)?o.lastBackup:0,hutT:isNum(o.hutT)?o.hutT:20,daily:o.daily||null,dailyHist:o.dailyHist||{},sandbox:o.sandbox||{designs:{},n:0}});
   return true;}
 function readKey(k){try{const j=localStorage.getItem(k);if(!j)return null;const o=JSON.parse(j);return isObj(o)?cleanText(o):null;}catch(e){return null;}}
-function loadSave(){const o=readKey(SAVE_KEY);if(o&&!hydrate(o))toast("The save on this phone couldn't be read. Restore a backup from Saves.",5000);}
-let saveT=0;
-function save(now){clearTimeout(saveT);if(!now){saveT=setTimeout(()=>save(true),400);return true;}
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(snapshot()));}catch(e){toast("This browser wouldn't save the game (storage full or blocked).");return false;}
+/* what's in brn-save as text, and the text this tab last read or wrote there. When the two differ, another tab has saved
+   since; when the save couldn't be read at all, savBad. Either way save() leaves it alone and asks first (savAsk), so an
+   old tab never puts a career back, and an unreadable save isn't written over by the next tap (1.9.1.3). */
+let savSeen=null,savBad=false,savAsked=false;
+const savText=()=>{try{return localStorage.getItem(SAVE_KEY);}catch(e){return null;}};
+function savHeld(){const t=savText();return t!==null&&(savBad||t!==savSeen);}
+/* this tab's game is the one to keep from here on (a slot, a restored backup, or the player's answer) */
+function savTake(){savSeen=savText();savBad=savAsked=false;}
+function savAsk(){if(document.hidden)return;
+  if(savAsked){toast(savBad?"Not saved: the save on this phone couldn't be read. See Saves.":"Not saved: the game is open in another tab.",4000);return;}
+  savAsked=true;setTimeout(savSheet,0);}   // after the tap that saved is done: it may be closing a sheet of its own
+function savSheet(){
+  openSheet(savBad?"The save couldn't be read":"Open in another tab",savBad
+    ?`<p>There is a save on this phone, but the game can't read it. It hasn't been touched, and this game isn't saved yet.</p><p>If you have a backup, restore it from Saves.</p>
+      <div class="row wrap"><button type="button" class="btn pri" data-sav="saves">Saves</button><button type="button" class="btn" data-sav="keep">Replace it with this game</button></div>`
+    :`<p>Burn Rate has saved from another tab since this one was opened. To keep that game safe, this tab isn't saving.</p>
+      <div class="row wrap"><button type="button" class="btn pri" data-sav="load">Load the newer save</button><button type="button" class="btn" data-sav="keep">Keep this one instead</button></div>`);}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-sav]");if(!b)return;const a=b.dataset.sav;
+  if(a==="load"){clearTimeout(saveT);saveT=0;location.reload();}
+  else if(a==="saves")savesSheet();
+  else{savTake();closeSheet();if(save(true))toast("Saved.");}});
+function loadSave(){const t=savText(),o=readKey(SAVE_KEY);savSeen=t;savBad=!!t&&!(o&&hydrate(o));
+  if(savBad)toast("The save on this phone couldn't be read. Restore a backup from Saves.",5000);}
+let saveT=0;   // the timer of a save that is waiting, 0 when there is none
+function save(now){clearTimeout(saveT);saveT=0;if(!now){saveT=setTimeout(()=>save(true),400);return true;}
+  if(savHeld()){savAsk();return false;}
+  try{const t=JSON.stringify(snapshot());localStorage.setItem(SAVE_KEY,t);savSeen=t;}catch(e){toast("This browser wouldn't save the game (storage full or blocked).");return false;}
   if(typeof buSaved==="function")buSaved();if(typeof ppSync==="function")ppSync();if(typeof clSoon==="function")clSoon();return true;}   // clSoon: app/cloud.js   // ppSync: app/passport.js keeps the Longlight Passport stamp
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&saveT)save(true);});
 addEventListener("pagehide",()=>{if(saveT)save(true);});
@@ -118,7 +143,12 @@ function unrecordBest(id,prev){if(prev)LIB.bests[id]=prev;else delete LIB.bests[
 function slotInfo(i){const o=readKey(slotKey(i));if(!o)return null;const c=o.career;
   return{savedAt:isNum(o.savedAt)?o.savedAt:0,text:c&&isObj(c)?`${c.name} · day ${c.day} · ${fmtCr(c.money)}`:"No career, free bench only"};}
 function saveSlot(i){const o=snapshot();o.savedAt=Date.now();try{localStorage.setItem(slotKey(i),JSON.stringify(o));return true;}catch(e){return false;}}
-function loadSlot(i){const o=readKey(slotKey(i));if(!o)return false;const keep=S.lastBackup;if(!hydrate(o))return false;S.lastBackup=Math.max(keep,S.lastBackup);return save(true);}
+/* the Daily Spec has nothing to do with the career, so a slot never takes this phone's back to an older day: the newer
+   day's run stays, and the two histories are put together (1.9.1.3) */
+function loadSlot(i){const o=readKey(slotKey(i));if(!o)return false;const was=S;if(!hydrate(o))return false;S.lastBackup=Math.max(was.lastBackup,S.lastBackup);
+  if(was.daily&&!(S.daily&&S.daily.date>was.daily.date))S.daily=was.daily;
+  const h=S.dailyHist;for(const k in was.dailyHist){const a=was.dailyHist[k],b=h[k];h[k]=b&&(!a.l||b.l&&gradeBetter(b.l,a.l))?b:a;}
+  savTake();return save(true);}
 function clearSlot(i){try{localStorage.removeItem(slotKey(i));}catch(e){}}
 /* after a restore or a slot load: pick up the new S everywhere */
 function applyLoaded(msg){GAME.contract=null;GAME.last=null;renderTitle();showScreen("title");if(msg)toast(msg);}

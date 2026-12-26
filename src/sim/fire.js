@@ -119,7 +119,11 @@ function fire(design,cond,seed){
       if(d.crack)f.fix.push("igniter");
       addF("margin",pred20.Pmax/(k==="cato"?m.pUlt:m.retention/Ab)-1,`Design margin: the predictor's peak at 20 °C was ${mpa(pred20.Pmax)} against a limit of ${mpa(k==="cato"?m.pUlt:m.retention/Ab)}.`);
       addF("temp",predSum.Pmax/pred20.Pmax-1,`${slotTxt}: ${pct(predSum.Pmax/pred20.Pmax-1)} pressure against the 20 °C prediction.`);
-      addF("batch",peak(base.p)/predSum.Pmax-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate: ${pct(peak(base.p)/predSum.Pmax-1)} pressure.`);
+      /* the batch, the igniter and the throat one at a time, in sim/explain.js's order, so each line only claims its own share */
+      const pB=peak(simulate(m,cond,{aMul:d.aMul}).p),pI=peak(simulate(m,cond,{aMul:d.aMul,ignMul:d.ignMul,ignLight:V.hangS}).p);
+      addF("batch",pB/predSum.Pmax-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate: ${pct(pB/predSum.Pmax-1)} pressure.`);
+      if(Math.abs(pI/pB-1)>=0.005)addF("igniter",pI/pB-1,`This igniter gave ${vs(d.ignMul,"more","less")} gas than its rating: ${pct(pI/pB-1)} pressure.`);
+      if(Math.abs(peak(base.p)/pI-1)>=0.005)addF("throat",peak(base.p)/pI-1,`This throat wore ${vs(d.eroMul,"faster","slower")} than its rating: ${pct(peak(base.p)/pI-1)} pressure.`);
       if(hook)addF(d.crack?"crack":"void",peak(run.p.slice(0,f.i+1))/peak(base.p)-1,(d.crack?"The crack":"The void")+` added ${pct(peak(run.p.slice(0,f.i+1))/peak(base.p)-1)} pressure.`);
       if(pred.eroPeak>TUNING.eroWarn)addF("erosive",Math.pow(pred.eroPeak,1/(1-m.prop.n))-1,`Erosive burning in the narrow port sped the burn up to ${Math.round((pred.eroPeak-1)*100)}% at ${pred.tEro.toFixed(2)} s: up to ${pct(Math.pow(pred.eroPeak,1/(1-m.prop.n))-1)} pressure.`);
       if(pred.eroPeak>TUNING.eroWarn&&!f.fix.includes("grain.coreD"))f.fix.push("grain.coreD");
@@ -133,8 +137,8 @@ function fire(design,cond,seed){
       addF("liner",1-d.linerMul,`This liner protected ${vs(d.linerMul,"longer","shorter")} than its rating.`);
       addF("batch",1/d.aMul-1,`This propellant batch burned ${vs(d.aMul,"faster","slower")} than the grade's rate.`);
     }else if(k==="hangfire"){
-      const S=run.ign.strength;
-      f.text=`The igniter delivered ${vs(d.ignMul,"more","less")} gas than its rating: strength ${(S*d.ignMul).toFixed(2)}, under the ${V.hangS.toFixed(2)} the grain needs to light. It never caught.`;
+      const got=run.ign.strength,S=got/d.ignMul;   // the run's strength already has this igniter's own share in it; S is the rating's
+      f.text=`The igniter delivered ${vs(d.ignMul,"more","less")} gas than its rating: strength ${got.toFixed(V.hangS-got<0.005?3:2)}, under the ${V.hangS.toFixed(2)} the grain needs to light. It never caught.`;
       f.fix=["igniter"];
       addF("margin",V.hangS/S-1,`Design margin: the igniter's rated strength is ${S.toFixed(2)}; under ${TUNING.ignWeak} is risky.`);
       addF("igniter",1-d.ignMul,`This igniter gave ${vs(d.ignMul,"more","less")} gas than its rating.`);

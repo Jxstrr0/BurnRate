@@ -11,7 +11,13 @@
    Undo (the arrow at the top) and Reset (the foot of the panel, and the data sheet) are in the "undo and reset" part. */
 const DRAG_STEPS=110;
 /* the live view's height: room for the controls below matters more than a tall chart on a short phone */
-const VIEW_H=w=>Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
+const VIEW_H=w=>shortUp()?Math.max(90,Math.min(w*0.46,innerHeight*0.17)):Math.max(130,Math.min(w*0.46,innerHeight*0.23,250));
+/* a phone held upright with little height (a small one, or the browser's bars showing): the chart is shorter, and the rows
+   above it scroll away with the page, so the controls keep some room (pinTop). A late job used to leave them none (1.9.1.3) */
+const shortUp=()=>innerHeight<700&&innerHeight>innerWidth;
+function pinTop(){const st=$("dzStick"),v=DZ.on3d?$("dz3d"):$("dzCv");
+  DZ.tuck=shortUp()&&!document.body.classList.contains("first-fix")?Math.max(0,v.offsetTop-4):0;
+  st.style.top=DZ.tuck?`calc(${-DZ.tuck}px + var(--safeT))`:"";}
 const DZ={d:null,tab:"grain",view:"curves",scrub:0.5,res:null,fl:null,raf:0,fast:null,inited:false,tGrain:20,predSlot:"ref",geom:null,insp:false,inspT:0,
   hist:[],histKey:null,dragSnap:null,was:null};   // was: {f, run}, the curves from before the last change
 const HOLD_MS=380,HOLD_STEP=60;   // holding a slider's - or + button
@@ -24,6 +30,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const getF=(d,f)=>f.split(".").reduce((o,k)=>o[k],d);
 function setF(d,f,v){const k=f.split(".");let o=d;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;}
 const r1=v=>Math.round(v*10)/10;
+const f1=v=>Math.floor(v*10+1e-6)/10;   // rounded down: a limit the motor check compares with, which must never round past it
 
 /* ---- the controls on each tab, as data. type: pick (cards), seg (segmented buttons), step (- n +), slide ---- */
 function controls(tab,d){
@@ -37,10 +44,10 @@ function controls(tab,d){
     {f:"grain.segLen",type:"slide",label:cored?"Segment length":"Piece length",g:"web",unit:"mm",min:10,max:Math.max(60,Math.round(d.case.id*5)),step:1},
     cored&&{f:"grain.coreD",type:"slide",label:"Core diameter",g:"core",unit:"mm",min:2,max:r1(od-(sh.ls?4:3)),step:0.5},
     u("pts")&&{f:"grain.pts",type:"step",label:gs==="star"?"Points":gs==="finocyl"?"Fins":"Slots",g:"starPoints",min:gs==="star"?3:2,max:12},
-    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:r1(room),step:0.5},
+    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:f1(room),step:0.5},
     u("ptW")&&{f:"grain.ptW",type:"slide",label:gs==="finocyl"?"Fin width":"Slot width",g:"slotWidth",unit:"mm",min:1,max:r1(Math.max(1.5,d.grain.coreD)),step:0.5},
     u("finLen")&&{f:"grain.finLen",type:"slide",label:"Finned length (aft end)",g:"finLength",unit:"mm",min:5,max:Math.max(6,d.grain.segLen),step:1},
-    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:r1(room),step:0.5}
+    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:f1(room),step:0.5}
   ].filter(Boolean);
   if(tab==="nozzle")return[
     {f:"nozzle.mat",type:"pick",label:"Throat material",g:"throatMat",items:S.THROATS,
@@ -77,7 +84,7 @@ function clampDesign(d){
   const od=c.id-2*c.linerThk;
   const sh=BURN_SIM.GRAIN_SHAPES[g.shape];BURN_SIM.normDesign(d);
   if(g.shape!=="end"){g.coreD=Math.max(2,Math.min(g.coreD,r1(od-(sh&&sh.ls?4:3))));z.throatD=Math.min(z.throatD,r1(g.coreD-0.5));}
-  if(sh&&sh.ls){const room=Math.max(1,r1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
+  if(sh&&sh.ls){const room=Math.max(1,f1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
     g.ptLen=Math.max(1,Math.min(g.ptLen,room));g.offset=Math.max(0,Math.min(g.offset,room));g.ptW=Math.max(1,Math.min(g.ptW,g.coreD));
     g.finLen=Math.max(5,Math.min(g.finLen,g.segLen));if(g.shape==="star")g.pts=Math.max(3,g.pts);}
   else z.throatD=Math.min(z.throatD,r1(od-1));
@@ -196,7 +203,7 @@ function drawAll(){
     $("dzFlags").innerHTML=r.errors.map(e=>`<button type="button" class="flag crit" data-fix="${e.field}">${esc(e.text)}</button>`).join("");
     const cv=$("dzCv"),{c,W,H}=BURN_VIS.fit(cv,VIEW_H);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--muted");
     c.font="14px "+getComputedStyle(document.documentElement).getPropertyValue("--ui");c.textAlign="center";c.fillText("This motor can't be built yet.",W/2,H/2);
-    $("dzScrubV").textContent="";markErrors();drawGo();firstBench();return;}
+    $("dzScrubV").textContent="";markErrors();drawGo();firstBench();pinTop();return;}
   const s=r.sum,m=r.motor;
   $("dzDes").textContent=s.designation;
   const sfCls=s.sf<1?"crit":s.sf<BURN_SIM.TUNING.sfWarn?"warn":"good";
@@ -209,7 +216,7 @@ function drawAll(){
     s.warnings.map((w,i)=>`<button type="button" class="flag ${w.sev}" data-warn="${i}">${esc(FLAG_SHORT[w.key]||w.key)}</button>`).join("")+
     fc.warn.map((w,i)=>`<button type="button" class="flag warn" data-fwarn="${i}">${esc(w.short)}</button>`).join("")
     :`<span class="flag ok">No warnings</span>`;
-  drawView();markErrors();drawGo();drawRocket();firstBench();
+  drawView();markErrors();drawGo();drawRocket();firstBench();pinTop();
 }
 function drawView(){
   const r=DZ.res;if(!r||!r.ok){dz3dOff();return;}
@@ -231,7 +238,7 @@ function drawView(){
 /* the 3D view (1.6): the motor on the hush house's assembly bench, live as you change it, to orbit and zoom. It borrows
    the firing screen's 3D canvas (BURN_VIS.s3.mount) and gives it back when you leave the view or go to fire. The tab
    shows once the 3D stand has loaded (app/gfx.js calls dz3dReady) */
-const VIEW3_H=w=>Math.max(190,Math.min(w*0.62,innerHeight*0.3,320));
+const VIEW3_H=w=>shortUp()?Math.max(120,innerHeight*0.22):Math.max(190,Math.min(w*0.62,innerHeight*0.3,320));
 function dz3dReady(){const b=document.querySelector('#dzView [data-view="3d"]');if(b)b.hidden=!gfx3d();
   if(DZ.view==="3d"&&!$("design").hidden)drawView();}
 function dz3dOff(){if(!DZ.on3d)return;DZ.on3d=false;BURN_VIS.s3.mount(null);$("dz3d").hidden=true;$("dzCv").hidden=false;$("frStand3").hidden=true;}
@@ -248,11 +255,11 @@ function dz3dDraw(){
   s3.draw({t:-1,f:0,p:0,still:true});
   $("dzScrubV").textContent=`${s3Len(m)} on the bench`;}
 const s3Len=m=>`${Math.round(m.length*1000)} × ${Math.round(m.diameter*1000)} mm`;
-function setView(v){DZ.view=v;document.querySelectorAll("#dzView [data-view]").forEach(b=>{const on=b.dataset.view===v;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});drawView();}
+function setView(v){DZ.view=v;document.querySelectorAll("#dzView [data-view]").forEach(b=>{const on=b.dataset.view===v;b.classList.toggle("on",on);b.setAttribute("aria-selected",on);});drawView();pinTop();}
 
 /* ---- sheets: a warning, the data sheet ---- */
 function warnSheet(w){
-  const c=ctlSpec(w.field),g=GLOSS[w.gloss];
+  const c=ctlSpec(FIRST.on&&FIRST.step==="fix"?FIRST_FIELD:w.field),g=GLOSS[w.gloss];
   openSheet(w.short||FLAG_SHORT[w.key]||"Warning",`<p class="sev ${w.sev}"><b>${w.sev==="crit"?"This will fail.":"Risky."}</b> ${esc(w.text)}</p>
     ${g?`<h3>${esc(g.t)}</h3><p>${esc(g.d)}</p>`:""}
     ${c?`<button type="button" class="btn pri" data-fix="${w.field}">Go to ${esc(c.label.toLowerCase())}</button>`:""}`);}
@@ -280,12 +287,13 @@ function dataSheet(){
 
 /* jump to the control a warning or error points at: switch tab, scroll to it, ring it */
 function goToField(f){
+  if(FIRST.on&&FIRST.step==="fix")f=FIRST_FIELD;   // the coached bench has one control: a flag about the wall must not lead away from it
   if(sheetOn())closeSheet();
   DZ.tab=TAB_OF(f);renderPanel();
   const el=document.querySelector(`#dzPanel [data-field="${f}"]`);if(!el)return;
   /* scroll so the control sits just under the sticky top, not hidden behind it */
   const st=$("dzStick"),beside=st.getBoundingClientRect().right<=el.getBoundingClientRect().left;   // sideways, the motor sits beside the controls
-  const top=el.getBoundingClientRect().top+scrollY-(beside?0:st.offsetHeight)-14;
+  const top=el.getBoundingClientRect().top+scrollY-(beside?0:st.offsetHeight-(DZ.tuck||0))-14;
   window.scrollTo({top:Math.max(0,top),behavior:reduced()?"auto":"smooth"});
   el.classList.remove("ring");void el.offsetWidth;el.classList.add("ring");
   const t=el.querySelector("input,button:not(.gl)");if(t)setTimeout(()=>t.focus({preventScroll:true}),reduced()?0:350);}
@@ -320,12 +328,13 @@ function initDesigner(){
     if(b.dataset.reset)resetDesign();
     else if(b.dataset.set){const f=b.dataset.set;change(f,b.dataset.v,false);renderPanel();}
     else if(b.dataset.step){const c=ctlSpec(b.dataset.step),v=getF(DZ.d,c.f)+(+b.dataset.by);if(v>=c.min&&v<=c.max){change(c.f,v,false);renderPanel();}}
-    else if(b.dataset.nudge){const c=ctlSpec(b.dataset.nudge),v=Math.max(c.min,Math.min(c.max,+(getF(DZ.d,c.f)+c.step*(+b.dataset.by)).toFixed(2)));change(c.f,v,false);renderPanel();
+    else if(b.dataset.nudge){if(held1&&performance.now()-held1<700){held1=0;return;}
+      const c=ctlSpec(b.dataset.nudge),v=Math.max(c.min,Math.min(c.max,+(getF(DZ.d,c.f)+c.step*(+b.dataset.by)).toFixed(2)));change(c.f,v,false);renderPanel();
       const n=document.querySelector(`[data-nudge="${c.f}"][data-by="${b.dataset.by}"]`);if(n)n.focus({preventScroll:true});}});
   /* hold - or + to keep moving: after HOLD_MS the value runs a step every HOLD_STEP ms, one undo step in all (1.9) */
-  let hold=null;
-  const holdEnd=()=>{if(!hold)return;clearTimeout(hold.id);const h=hold;hold=null;if(h.n){change(h.c.f,getF(DZ.d,h.c.f),false);renderPanel();}};
-  P.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-nudge]");if(!b||e.button)return;holdEnd();
+  let hold=null,held1=0;   // held1: when a hold that moved the value ended, so the click that follows it isn't one step more
+  const holdEnd=()=>{if(!hold)return;clearTimeout(hold.id);const h=hold;hold=null;if(h.n){held1=performance.now();change(h.c.f,getF(DZ.d,h.c.f),false);renderPanel();}};
+  P.addEventListener("pointerdown",e=>{const b=e.target.closest("[data-nudge]");if(!b||e.button)return;holdEnd();held1=0;
     const h=hold={c:ctlSpec(b.dataset.nudge),by:+b.dataset.by,n:0,id:0},inp=b.parentNode.querySelector("input");
     const step=()=>{if(hold!==h)return;const was=getF(DZ.d,h.c.f),v=Math.max(h.c.min,Math.min(h.c.max,+(was+h.c.step*h.by).toFixed(2)));
       if(v!==was){h.n++;change(h.c.f,v,true);inp.value=getF(DZ.d,h.c.f);refreshReadouts();}h.id=setTimeout(step,HOLD_STEP);};
@@ -348,7 +357,7 @@ function initDesigner(){
     e.preventDefault();undo();});
   $("dzSheet").addEventListener("click",dataSheet);
   $("dzBack").addEventListener("click",()=>{if(inCareer())openBoard();else{renderTitle();showScreen("title");}});
-  addEventListener("resize",()=>{if(!$("design").hidden&&DZ.res)drawView();});
+  addEventListener("resize",()=>{if(!$("design").hidden&&DZ.res){drawView();pinTop();}});
 }
 function openDesigner(){
   initDesigner();
@@ -379,12 +388,30 @@ function showScreen(id){
   anScreen(was,id);   // leaving the title into play (app/analytics.js)
   document.body.classList.toggle("has-go",id==="design");
   window.scrollTo(0,0);
-  if(id!=="title"&&!(history.state&&history.state.brnScreen)){try{history.pushState({brnScreen:1},"");}catch(e){}}
+  /* one entry is enough: a sheet's entry above a screen's is left for the next sheet, one above the title becomes the screen's */
+  const hs=history.state||{};
+  if(id!=="title"&&!hs.brnScreen&&!hs.over){try{history[hs.brnSheet?"replaceState":"pushState"]({brnScreen:1},"");}catch(e){}}
   if(id==="board")renderBoard();
   if(id==="title")renderTitle();
   if(id==="design"&&DZ.view==="3d"&&DZ.res)drawView();
 }
-window.addEventListener("popstate",e=>{if(sheetOn())return;if(e.state&&e.state.brnScreen)return;
-  const cur=curScreen();if(cur==="title")return;
-  const p=parentScreen(cur);if(p==="fire"){try{history.pushState({brnScreen:1},"");}catch(err){}return;}
-  if(p==="logbook")openLogbook();else showScreen(p);if(p==="design"&&DZ.res)drawAll();});
+/* one press does one thing: with a sheet open it only closes the sheet; without one it goes up a level, even when a closed
+   sheet's entry was still on top (1.9.1.3; two listeners used to answer the same press) */
+window.addEventListener("popstate",e=>{const st=e.state||{},cur=curScreen(),keep=()=>{if(!st.brnScreen)try{history.pushState({brnScreen:1},"");}catch(err){}};
+  if(sheetOn()){closeSheet();if(cur!=="title")keep();return;}
+  if(cur==="title"||st.brnSheet)return;
+  const p=parentScreen(cur);if(p==="fire"){keep();return;}
+  if(p==="logbook")openLogbook();else if(p==="board")openBoard();else if(p==="design")toBench();else showScreen(p);
+  if(p==="title"&&st.brnScreen)history.back();});
+/* back to the bench from the report or a hint. On the coached first firing that is the coached bench, or, once it has
+   passed, the way on: the plain bench has never been set up then, and nothing on it would answer (1.9.1.3) */
+function toBench(){
+  if(FIRST.on){const L=GAME.last;if(L&&L.out&&L.out.done)firstEnd();else firstFix();return;}
+  showScreen("design");drawAll();}
+/* the big buttons sit in the same place on one screen after another, so a double tap pressed the next one too (Fire, then
+   Abort). The second tap is ignored: same spot, a moment later, another button (1.9.1.3) */
+const FOOT_MS=400,FOOT_PX=60;let footTap={t:-FOOT_MS};
+document.addEventListener("click",e=>{const now=performance.now(),b=e.target.closest("button"),l=footTap;
+  if(b&&b!==l.b&&now-l.t<FOOT_MS&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<FOOT_PX&&b.matches(".fr-act button,.rp-dock button,#guideGo,.first-fix #dzFire")){
+    e.preventDefault();e.stopImmediatePropagation();return;}
+  footTap={t:now,x:e.clientX,y:e.clientY,b};},true);

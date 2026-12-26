@@ -41,7 +41,7 @@ function hintButton(){const c=GAME.contract;if(!hintOpen())return"";
 
 /* the problem, in words */
 function hintIssue(x){if(!x)return"";const I=BURN_SIM.SPEC_INFO;
-  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
+  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v,x)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
     return x.dir==="low"?`${i.name} is short: ${v} predicted, and the job asks for ${band}.`:x.dir==="high"?`${i.name} is over: ${v} predicted, and the job asks for ${band}.`
       :`${i.name} is inside the spec but close to its edge (${v} for ${band}), so the real motor's scatter can push it out.`;}
   if(x.kind==="flag")return`${FLAG_SHORT[x.key]||"A warning"}: ${x.text}`;
@@ -89,4 +89,4 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("#sheet [data-hint],#sheet [data-hintgo],#rpHint");if(!b)return;
   if(b.id==="rpHint"){askHint("free");return;}
   if(b.dataset.hint){askHint(b.dataset.hint);return;}
-  const f=b.dataset.hintgo;closeSheet();if($("design").hidden){showScreen("design");drawAll();}goToField(f);});
+  const f=b.dataset.hintgo;closeSheet();if($("design").hidden)toBench();goToField(f);});

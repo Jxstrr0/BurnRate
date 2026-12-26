@@ -2516,7 +2516,8 @@ Object.assign(VIS,{section,endView});
    strip(cv, o) draws two panels on one time axis: chamber pressure on top, thrust below. The prediction (blue, thin) is
    drawn whole; the measured trace (red, heavy) is drawn up to o.upto seconds, so the firing screen can reveal it live and
    the report can show it all. The scales come from the prediction and the case rating, never from the measured peak, so
-   a burst runs off the top of the chart instead of giving itself away before it happens.
+   a burst runs off the top of the chart instead of giving itself away before it happens. Before ignition (upto below 0) the
+   time axis is the prediction's too.
    o: {h, pred:{t,p,f}, meas:{t,p,f}, upto, pLine (Pa, the case's burst rating), mark:{t,label} (the failure moment),
        events:[{t,label}] (a void, a crack), now (true: draw a pen dot at the head of the measured trace), others (more measured
        traces, faint), fix ({W, dpr}: a set size, for the share card), cursor (s: a tapped moment, a line through both panels
@@ -2526,7 +2527,7 @@ function strip(cv,o){
   const{c,W,H}=fit(cv,o.h||(w=>Math.min(w*0.62,300)),o.fix),k=tokens();
   const P=o.pred,M=o.meas,nP=P.t.length,nM=M.t.length;
   const L=38,R=10,T=8,B=20,gap=16,hP=Math.round((H-T-B-gap)*0.58),hF=H-T-B-gap-hP,w=W-L-R;
-  const tMax=Math.max(P.t[nP-1],M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
+  const tMax=Math.max(P.t[nP-1],o.upto<0?0:M.t[nM-1])*1.03||1,X=t=>L+w*Math.min(1,t/tMax);
   let pPk=0,fPk=0;for(let i=0;i<nP;i++){pPk=Math.max(pPk,P.p[i]);fPk=Math.max(fPk,P.f[i]);}
   let pTop=pPk*1.3;if(o.pLine>0&&o.pLine<pTop*1.7)pTop=Math.max(pTop,o.pLine*1.08);
   const pMax=nice(pTop/1e6),fMax=nice(fPk*1.3||1);
@@ -5325,7 +5326,12 @@ function bandText(s){const i=BURN_SIM.SPEC_INFO[s.k],u=i.unit==="%"?"%":i.unit==
   return s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}${u}`:s.hi!=null?`${s.hi}${u} or less`:`${s.lo}${u} or more`;}
 /* the band alone, for the bench's bottom bar: "180–280", "1.8 or less", "180 or more" */
 const bandShort=s=>s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}`:s.hi!=null?`${s.hi} or less`:`${s.lo} or more`;
-const fmtSpec=(k,v)=>{const i=BURN_SIM.SPEC_INFO[k];return(+v).toFixed(k==="I"&&v>=100?0:i.dp);};
+/* a spec number to its usual places. band ({lo, hi}): when rounding would move the number to the other side of a limit
+   ("54 N; the spec asked for 42–54"), it gets more places until the two agree */
+function fmtSpec(k,v,band){const inside=x=>!band||(band.lo==null||x>=band.lo)&&(band.hi==null||x<=band.hi);
+  let dp=k==="I"&&v>=100?0:BURN_SIM.SPEC_INFO[k].dp,t=(+v).toFixed(dp);
+  while(dp<4&&inside(+t)!==inside(v))t=(+v).toFixed(++dp);
+  return t;}
 /* money: "2 500 cr", "−1 200 cr" (a thin space between thousands, a real minus sign) */
 function fmtCr(v){v=Math.round(+v||0);return(v<0?"−":"")+String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" cr";}
 /* the bench's design is the saved object itself, so edits save with save() */
@@ -5346,7 +5352,7 @@ function drawGo(){
   const st=c&&typeof c.stand==="string"?BURN_SIM.STANDS[c.stand]:null,vac=st&&st.pAmb!=null?` · ${(st.pAmb/1000).toFixed(0)} kPa`:"";
   const tl=(DZ.predSlot==="ref"?degC(20):slotLabel(DZ.predSlot))+vac;
   let checks="";
-  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
+  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v,k)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
   else if(c)checks=`<span class="ck no">Can't be built</span>`;
   else checks=`<span class="ck">Free design, no client</span>`;
   $("dzGo").innerHTML=`<div class="go-l"><button type="button" class="temp mono" id="dzTemp"${locked?" disabled":""} aria-label="Predict at ${tl}${locked?" (this contract fires then)":", tap to change"}">${esc(tl)}${locked?"":" ▾"}</button>${c?`<button type="button" class="cks" id="dzCks" aria-label="The job's spec: tap to open">${checks}</button>`:`<div class="cks">${checks}</div>`}</div>
@@ -5362,7 +5368,7 @@ function jobSheet(){
   const c=GAME.contract;if(!c)return;const r=DZ.res,S_=BURN_SIM;
   const got=r&&r.ok?S_.specCheck(c.spec,benchSum(),r.motor):null;
   const rows=c.spec.map((s,i)=>{const k=got&&got[i],u=S_.SPEC_INFO[s.k];
-    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
+    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v,k)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
   const sl=c.slot&&S_.SLOTS[c.slot],st=typeof c.stand==="string"?S_.STANDS[c.stand]:null,more=[];
   if(c.lot&&!c.daily)more.push(`Delivered as a lot: <b>${S_.CAREER.lot.n} motors, ${S_.CAREER.lot.need} must pass</b>`);
   if(sl)more.push(sl.hut?`Conditioned in the climate plant to <b class="mono">${degC(slotT(c.slot))}</b>`:`Fired at <b>${esc(sl.name.toLowerCase())}</b> <span class="mono">(${degC(slotT(c.slot))})</span>`);
@@ -5681,7 +5687,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("#sheet button");
    What it keeps, in the save (app/save.js):
      S.daily     = {date, n (firings today), best ("A" "B" "C" or null), bestN (the firing that got it), marks (one
                     character per firing: A, B, C or x for a fail), design (today's bench)}; a new date starts it over
-     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings)}}, the last 60 days, for the streak
+     S.dailyHist = {"YYYY-MM-DD": {l (best letter or null), n (firings), s (the streak that day, once it has a pass)}}, the
+                   last 60 days. The streak itself can be longer: s carries it on past the days kept (1.9.1.3)
    The firing seed is "daily/<date>/<n>", so everyone's third firing of a day rolls the same dice.
    Sharing sends a short text (the number, the grade, the run of marks) through the phone's share sheet, or copies it. */
 const DAILY_HIST_MAX=60,DAILY_URL="https://burnrate.longlight.games/";
@@ -5700,15 +5707,15 @@ function dailyRecord(c,g){
   const st=dailyState(c);st.n++;st.marks=(st.marks+(g.pass?g.letter:"x")).slice(-40);
   if(g.pass&&(LETTER_RANK[g.letter]||0)>(LETTER_RANK[st.best]||0)){st.best=g.letter;st.bestN=st.n;}
   S.dailyHist=S.dailyHist||{};S.dailyHist[c.daily]={l:st.best,n:st.n};
+  if(st.best){const[y,m,d]=c.daily.split("-");S.dailyHist[c.daily].s=1+streakTo(new Date(+y,m-1,d-1));}
   const keys=Object.keys(S.dailyHist).sort();while(keys.length>DAILY_HIST_MAX)delete S.dailyHist[keys.shift()];
   return st;}
 /* days in a row with a pass, counting back from today (or from yesterday, if today has no pass yet) */
-function dailyStreak(){
-  const h=S.dailyHist||{},d=new Date();let n=0;
+function streakTo(d){const h=S.dailyHist||{};let n=0;
   const key=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
-  if(!(h[key(d)]&&h[key(d)].l))d.setDate(d.getDate()-1);
-  while(h[key(d)]&&h[key(d)].l){n++;d.setDate(d.getDate()-1);}
+  for(let e=h[key(d)];e&&e.l;e=h[key(d)]){if(e.s>0)return n+e.s;n++;d.setDate(d.getDate()-1);}
   return n;}
+function dailyStreak(){const d=new Date(),t=(S.dailyHist||{})[todayStr()];if(!(t&&t.l))d.setDate(d.getDate()-1);return streakTo(d);}
 const KIT_NAMES=c=>[["Grades",c.kit.props,BURN_SIM.PROPELLANTS],["Grain shapes",c.kit.shapes,BURN_SIM.GRAIN_SHAPES],["Case materials",c.kit.cases,BURN_SIM.CASES],
   ["Liners",c.kit.liners,BURN_SIM.LINERS],["Throats",c.kit.throats,BURN_SIM.THROATS]];
 /* the order sheet: the brief, the spec, the kit and how today is going */
@@ -5728,9 +5735,9 @@ function openDaily(){
   GAME.mode="daily";benchOpen(c,st.design,BURN_SIM.slotTemp(c.slot,c,20),c.slot);
   dailySheet(true);}
 function shareDaily(){
-  const st=S.daily,c=dailyToday();if(!st||!c||st.date!==c.daily||!st.n)return;
+  const st=S.daily;if(!st||!st.n)return;   // the day that was fired, whatever day it is now: the report can be shared past midnight
   const marks=st.marks.split("").map(m=>m==="x"?"✗":m).join(" ");
-  const text=`Burn Rate · Daily Spec No. ${c.no}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
+  const text=`Burn Rate · Daily Spec No. ${BURN_SIM.dailyNo(st.date)}\n${st.best?`Grade ${st.best} on firing ${st.bestN}`:`No pass in ${st.n} firing${st.n>1?"s":""}`}\n${marks}\n${DAILY_URL}`;
   const copied=()=>toast("Copied. Paste it anywhere.");
   if(navigator.share){navigator.share({text}).catch(()=>{});return;}
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(copied,()=>toast(text,6000));return;}
@@ -5846,7 +5853,7 @@ function hintButton(){const c=GAME.contract;if(!hintOpen())return"";
 
 /* the problem, in words */
 function hintIssue(x){if(!x)return"";const I=BURN_SIM.SPEC_INFO;
-  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
+  if(x.kind==="spec"){const i=I[x.key],v=fmtSpec(x.key,x.v,x)+(i.unit==="%"||i.unit==="×"?i.unit:" "+i.unit),band=bandText({k:x.key,lo:x.lo,hi:x.hi});
     return x.dir==="low"?`${i.name} is short: ${v} predicted, and the job asks for ${band}.`:x.dir==="high"?`${i.name} is over: ${v} predicted, and the job asks for ${band}.`
       :`${i.name} is inside the spec but close to its edge (${v} for ${band}), so the real motor's scatter can push it out.`;}
   if(x.kind==="flag")return`${FLAG_SHORT[x.key]||"A warning"}: ${x.text}`;
@@ -5936,7 +5943,7 @@ function flRows(L){
   if(L.lot)return L.lot.gl.grades.map((g,i)=>({name:`Motor ${i+1}`,ask:"",got:g.pass?g.letter:"",ok:g.pass}));
   if(!L.c)return[];
   const ks=L.g&&L.g.checks&&L.g.checks.length?L.g.checks:BURN_SIM.specCheck(L.c.spec,L.f.meas.sum,L.f.motor);
-  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
+  return ks.map(k=>({name:ks.length<3?k.info.name:k.info.short,ask:bandText(k),got:fmtSpec(k.k,k.v,k)+(k.info.unit==="%"||k.info.unit==="×"?"":" ")+k.info.unit,ok:k.ok}));}
 /* a new firing: the spec listed, nothing checked, no stamp */
 function flSpec(L){
   Object.assign(FL,{kick:0,at:performance.now(),beat:0,rows:flRows(L),shown:0,from:0,stamped:false});
@@ -6008,7 +6015,8 @@ function setupFiring(){
   FR.fPk=Math.max(1,...f.plog.f);FR.pPk=1;for(const p of f.log.p)if(p>FR.pPk)FR.pPk=p;
   Object.assign(SND,{c:0,armed:false,lit:false,boom:false,out:false,saved:false});BURN_SOUND.stop();flSpec(L);$("frFire").hidden=true;
   const dur=Math.max(2,Math.min(7,FR.tEnd));FR.sp=FR.tEnd/dur;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  /* until it is lit the label goes by the prediction: the real speed would give a burst away while there is still an Abort */
+  const tP=f.plog.t[f.plog.t.length-1];$("frSpeed").textContent=spText(tP/Math.max(2,Math.min(7,tP)));
   $("frNext").hidden=true;$("frAbort").hidden=false;$("frAbort").disabled=false;$("frReplay").hidden=true;$("frPlume").hidden=true;$("frSlow").hidden=true;
   /* 3D when it's ready; otherwise start fetching it for next time and draw this one in 2D */
   FR.d3=gfx3d();if(!FR.d3)gfxLoad();else dz3dOff();   // the bench view gives the 3D canvas back
@@ -6016,6 +6024,8 @@ function setupFiring(){
   if(FR.d3)setup3d(L);
   const fl=f.failure;FR.replayed=false;FR.rp0=fl&&fl.destructive?Math.max(0,fl.t-REPLAY_PRE):-1;FR.rp1=fl&&fl.destructive?fl.t+REPLAY_POST:-1;
 }
+/* the playback speed in words */
+const spText=sp=>sp<0.85?`slowed ×${sp.toFixed(2)}`:sp>1.15?`sped up ×${sp.toFixed(1)}`:"real time";
 function openFiring(){
   const L=GAME.last;setupFiring();BURN_SOUND.chirp(false);
   FR.phase=reduced()?"burn":"count";FR.t0=performance.now();
@@ -6038,7 +6048,8 @@ function setup3d(L){
   BURN_VIS.s3.setup(o);}
 function frameFiring(now){
   const L=GAME.last;if(!L||$("fire").hidden){FR.phase="idle";playing3d(false);BURN_SOUND.stop();return;}
-  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0playing3d(true);
+  const f=L.f,el=Math.max(0,(now-FR.t0)/1000),still=reduced();   // a frame can be stamped a moment before t0
+  playing3d(true);
   if(FR.phase==="replay"){const t=FR.rp0+el*REPLAY_SP;drawFiring(Math.min(t,FR.rp1),still);sndAt(Math.min(t,FR.rp1),true);flShake(now,0,0);
     if(t<FR.rp1)FR.raf=requestAnimationFrame(frameFiring);else endReplay();return;}
   if(FR.phase==="count"){
@@ -6053,7 +6064,7 @@ function frameFiring(now){
     drawFiring(-1,still,FIRST.on?null:el/(FR.pre+FIRE_COUNT*COUNT_STEP+0.25));   // the last argument: how far through the countdown (the hush house's fly-in; the coached first firing is already at the stand)
     if(ec>=FIRE_COUNT*COUNT_STEP+0.25){FR.phase="burn";FR.t0=now;$("frCount").hidden=true;}
     FR.raf=requestAnimationFrame(frameFiring);return;}
-  $("frCount").hidden=true;
+  $("frCount").hidden=true;if(FR.phase==="burn")$("frSpeed").textContent=spText(FR.sp);
   const t=frTime(el),tDone=Math.max(FR.tEnd,FR.tFly);
   drawFiring(t,still);sndAt(t,false);
   const lg=f.log,burning=t<=FR.tEnd,i=BURN_VIS.at(lg,Math.min(t,FR.tEnd));
@@ -6074,7 +6085,7 @@ function startReplay(){
   cancelAnimationFrame(FR.raf);FR.raf=requestAnimationFrame(frameFiring);}
 function endReplay(){
   FR.phase="done";$("frStamp").hidden=false;playing3d(false);sndDone();$("frSlow").hidden=true;$("frReplay").hidden=false;
-  $("frSpeed").textContent=FR.sp<0.85?`slowed ×${FR.sp.toFixed(2)}`:FR.sp>1.15?`sped up ×${FR.sp.toFixed(1)}`:"real time";
+  $("frSpeed").textContent=spText(FR.sp);
   if(FR.d3){const S=BURN_VIS.s3.S;S.shot=FR.shot0||0;S.orbit=null;}
   drawFiring(Math.max(FR.tEnd,FR.tFly)+frAfter(),reduced());}
 /* how jumpy the pressure trace is at sample i, 0 to 1; and when a run goes bang (null: it doesn't) */
@@ -6204,14 +6215,14 @@ function renderReport(){
   const checks=c?g.checks.length?g.checks:BURN_SIM.specCheck(c.spec,ms,m):[];
   const predChecks=c?BURN_SIM.specCheck(c.spec,fly&&f.fpred?Object.assign({},ps,{apogee:f.fpred.apogee}):ps,m):[];
   const rows=checks.map((k,i)=>`<tr><th><button type="button" class="gl" data-g="${k.info.gloss||"impulse"}">${esc(k.info.name)}</button><small>${esc(bandText(k))}</small></th>
-    <td class="mono">${fmtSpec(k.k,predChecks[i].v)}</td><td class="mono"><b class="${fl&&fl.destructive?"":k.ok?"good":"crit"}">${fmtSpec(k.k,k.v)}</b></td><td aria-label="${k.ok?"in spec":"out of spec"}">${fl&&fl.destructive?"–":k.ok?"✓":"✗"}</td></tr>`).join("");
+    <td class="mono">${fmtSpec(k.k,predChecks[i].v,k)}</td><td class="mono"><b class="${fl&&fl.destructive?"":k.ok?"good":"crit"}">${fmtSpec(k.k,k.v,k)}</b></td><td aria-label="${k.ok?"in spec":"out of spec"}">${fl&&fl.destructive?"–":k.ok?"✓":"✗"}</td></tr>`).join("");
   const basic=[["impulse","Total impulse",ps.I.toFixed(1),ms.I.toFixed(1),"N·s"],["thrust","Average thrust",ps.Fav.toFixed(0),ms.Fav.toFixed(0),"N"],
     ["burnTime","Burn time",ps.tb.toFixed(2),ms.tb.toFixed(2),"s"],["pressure","Peak pressure",(ps.Pmax/1e6).toFixed(2),(ms.Pmax/1e6).toFixed(2),"MPa"]]
     .map(([gk,n,a,b,u])=>`<tr><th><button type="button" class="gl" data-g="${gk}">${n}</button><small>${u}</small></th><td class="mono">${a}</td><td class="mono"><b>${b}</b></td><td></td></tr>`).join("");
   /* what went wrong and where to fix it */
   let cause="",fixes=[];
   if(fl){cause=fl.text;fixes=fixes.concat(fl.fix||[]);}
-  else if(c&&!g.pass&&g.why==="spec"){const miss=g.miss||[];cause=miss.map(k=>`${k.info.name} came in at ${fmtSpec(k.k,k.v)} ${k.info.unit}; the spec asked for ${bandText(k)}.`).join(" ");
+  else if(c&&!g.pass&&g.why==="spec"){const miss=g.miss||[];cause=miss.map(k=>`${k.info.name} came in at ${fmtSpec(k.k,k.v,k)} ${k.info.unit}; the spec asked for ${bandText(k)}.`).join(" ");
     for(const k of miss)fixes=fixes.concat(k.info.fix);}
   for(const n of f.notes)fixes=fixes.concat(n.fix||[]);
   if(c&&!g.pass&&g.why==="yield")cause=f.notes.find(n=>n.key==="yield").text;
@@ -6555,7 +6566,7 @@ async function drawShareCard(L){
   checks.forEach((ck,i)=>{const sx=L0+(i%2)*half,sy=specTop+38+Math.floor(i/2)*18,right=sx+half-(i%2?0:14);
     text(ck.ok?"✓":"✗",sx,sy,`600 13px ${mono}`,ck.ok?good:k.stencil);
     text(ck.info.name,sx+15,sy,`11px ${ui}`,k.ink);const nw=x.measureText(ck.info.name).width;
-    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v);
+    let r=`${bandText(ck)} · ${fmtSpec(ck.k,ck.v,ck)}`;x.font=`12.2px ${mono}`;if(sx+15+nw+8+x.measureText(r).width>right)r=fmtSpec(ck.k,ck.v,ck);
     text(r,right,sy,`12.2px ${mono}`,k.muted,"right");});
   /* the RSO signs it; the game's name and address at the foot */
   q.forEach((t,i)=>text(t,L0,yQ-(q.length-1-i)*15,`12px ${ui}`,k.ink));

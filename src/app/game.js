@@ -31,7 +31,12 @@ function bandText(s){const i=BURN_SIM.SPEC_INFO[s.k],u=i.unit==="%"?"%":i.unit==
   return s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}${u}`:s.hi!=null?`${s.hi}${u} or less`:`${s.lo}${u} or more`;}
 /* the band alone, for the bench's bottom bar: "180–280", "1.8 or less", "180 or more" */
 const bandShort=s=>s.lo!=null&&s.hi!=null?`${s.lo}–${s.hi}`:s.hi!=null?`${s.hi} or less`:`${s.lo} or more`;
-const fmtSpec=(k,v)=>{const i=BURN_SIM.SPEC_INFO[k];return(+v).toFixed(k==="I"&&v>=100?0:i.dp);};
+/* a spec number to its usual places. band ({lo, hi}): when rounding would move the number to the other side of a limit
+   ("54 N; the spec asked for 42–54"), it gets more places until the two agree */
+function fmtSpec(k,v,band){const inside=x=>!band||(band.lo==null||x>=band.lo)&&(band.hi==null||x<=band.hi);
+  let dp=k==="I"&&v>=100?0:BURN_SIM.SPEC_INFO[k].dp,t=(+v).toFixed(dp);
+  while(dp<4&&inside(+t)!==inside(v))t=(+v).toFixed(++dp);
+  return t;}
 /* money: "2 500 cr", "−1 200 cr" (a thin space between thousands, a real minus sign) */
 function fmtCr(v){v=Math.round(+v||0);return(v<0?"−":"")+String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g," ")+" cr";}
 /* the bench's design is the saved object itself, so edits save with save() */
@@ -52,7 +57,7 @@ function drawGo(){
   const st=c&&typeof c.stand==="string"?BURN_SIM.STANDS[c.stand]:null,vac=st&&st.pAmb!=null?` · ${(st.pAmb/1000).toFixed(0)} kPa`:"";
   const tl=(DZ.predSlot==="ref"?degC(20):slotLabel(DZ.predSlot))+vac;
   let checks="";
-  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
+  if(c&&r&&r.ok)checks=BURN_SIM.specCheck(c.spec,benchSum(),r.motor).map(k=>`<span class="ck ${k.ok?"ok":"no"}"><i aria-hidden="true">${k.ok?"✓":"✗"}</i>${esc(k.info.short)} <b class="mono">${fmtSpec(k.k,k.v,k)}</b>${k.ok?`<span class="vh"> in spec</span>`:`<span class="vh"> out of spec, the job asks for</span><span class="mono"> → ${bandShort(k)}</span>`}</span>`).join("");
   else if(c)checks=`<span class="ck no">Can't be built</span>`;
   else checks=`<span class="ck">Free design, no client</span>`;
   $("dzGo").innerHTML=`<div class="go-l"><button type="button" class="temp mono" id="dzTemp"${locked?" disabled":""} aria-label="Predict at ${tl}${locked?" (this contract fires then)":", tap to change"}">${esc(tl)}${locked?"":" ▾"}</button>${c?`<button type="button" class="cks" id="dzCks" aria-label="The job's spec: tap to open">${checks}</button>`:`<div class="cks">${checks}</div>`}</div>
@@ -68,7 +73,7 @@ function jobSheet(){
   const c=GAME.contract;if(!c)return;const r=DZ.res,S_=BURN_SIM;
   const got=r&&r.ok?S_.specCheck(c.spec,benchSum(),r.motor):null;
   const rows=c.spec.map((s,i)=>{const k=got&&got[i],u=S_.SPEC_INFO[s.k];
-    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
+    return`<tr><th scope="row">${esc(u.name)}</th><td class="mono">${esc(bandText(s))}</td><td class="mono ${k?k.ok?"good":"crit":""}">${k?`${k.ok?"✓":"✗"} ${fmtSpec(k.k,k.v,k)}<span class="vh">${k.ok?" in spec":" out of spec"}</span>`:"—"}</td></tr>`;}).join("");
   const sl=c.slot&&S_.SLOTS[c.slot],st=typeof c.stand==="string"?S_.STANDS[c.stand]:null,more=[];
   if(c.lot&&!c.daily)more.push(`Delivered as a lot: <b>${S_.CAREER.lot.n} motors, ${S_.CAREER.lot.need} must pass</b>`);
   if(sl)more.push(sl.hut?`Conditioned in the climate plant to <b class="mono">${degC(slotT(c.slot))}</b>`:`Fired at <b>${esc(sl.name.toLowerCase())}</b> <span class="mono">(${degC(slotT(c.slot))})</span>`);

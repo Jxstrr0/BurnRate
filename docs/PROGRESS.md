@@ -30,6 +30,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: shared visit counter moves to Hull Down's | 1.7.6.1 | Done |
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
 | After 1.0: a round of bug fixes (saves, money, the coached start, small phones) | 1.9.1.3 | Done |
+| After 1.0: cloud backup no longer trusts an old look as the page closes | 1.9.1.4 | Done |
 | After 1.0: the backup reminder waits and covers no button | 1.9.1.2 | Done |
 | After 1.0: the work orders name the next lease | 1.9.1.1 | Done |
 | After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
@@ -40,6 +41,14 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.4: A closing cloud send goes on a fresh look only
+
+A send as the page closes can't look first, so it trusts the last look for five minutes. A phone put away and picked up
+again in that time could write its older career over one another phone had sent since. Now a look stops counting when one
+fails, and when the page has been put away and comes back; a send that was waiting is timed again on the way back
+(`src/app/cloud.js`). The cost: a change made within 15 s of coming back, with the page closed before then, goes up with
+a later send.
 
 ## 1.9.1.3: A round of bug fixes
 

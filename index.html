@@ -3945,7 +3945,7 @@ return{unlock,setOn,stop,beep,thump,heart,stamp,tick,miss,win,lose,voice:{lang:v
    app/save.js), brn-slot1..3 (save slots) and brn-library
    (saved motors and personal bests, every career on this phone; app/save.js, 1.7). brn-analytics is this phone's Play counts
    switch (app/analytics.js, 1.7.6.0; "off" only, never backed up). Never localStorage.clear(), never touch another prefix. All access is wrapped in try/catch. */
-const VERSION="1.9.1.3";
+const VERSION="1.9.1.4";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* a temperature with a real minus sign: "−6 °C" */
@@ -4578,7 +4578,9 @@ if(typeof document!=="undefined"){   // (check-savecode.js loads this file in no
    phone could put day 10 back over day 60. Now a send looks first (clLook). When the copy up there isn't the one this phone last
    sent (its fingerprint matches neither fp nor tryFp, a send whose answer never came), nothing goes up: clErr is "newer" and the
    block shows both games with Get that game and Keep this one. A send as the page closes can't wait for an answer, so it only
-   goes if a look in the last five minutes (CL_LOOKED) was fine.
+   goes if a look in the last five minutes (CL_LOOKED) was fine. A look stops counting when one fails, and when the page has
+   been put away and comes back (another phone may have played since); whatever still waits then goes the usual way, with a
+   look first (1.9.1.4).
    Restoring: the code typed on another phone fetches the copy, which then goes through the Restore sheet like a pasted
    code: every check (buRead, cleanText, hydrate) and the same confirm. Only then does this phone take on
    the cloud code and back up to it.
@@ -4588,7 +4590,7 @@ const CL_URL="https://saves.longlight.games/v1/burnrate/",CL_KEY="brn-cloud";
 const CL_ABC="23456789ABCDEFGHJKMNPQRSTUVWXYZ";   // no 0, 1, I, L or O to misread
 const CL_WAIT=15000,CL_RETRY=60000,CL_KEEPALIVE=60000;   // a keepalive request may carry about 64 KB at most
 const CL_LOOKED=3e5;   // how long one look at the cloud is trusted when the page closes
-let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false,clOkAt=0,clThere=null;   // clThere: the other phone's backup, while the player decides
+let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false,clOkAt=0,clAway=0,clThere=null;   // clAway: times the page has come back into view; clThere: the other phone's backup, while the player decides
 const clHex=v=>typeof v==="string"?v.replace(/[^0-9a-f]/g,"").slice(0,32):"";
 const clNum=v=>typeof v==="number"&&isFinite(v)&&v>=0&&v<=8.64e15;
 function clClean(t){const c=String(t==null?"":t).toUpperCase().replace(/[^0-9A-Z]/g,"");
@@ -4611,7 +4613,7 @@ function clFp(str){let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
 const clFpOf=d=>clFp(JSON.stringify(Object.assign({},d,{at:0})));
 /* is the copy up there still the one this phone sent? true: yes, or there is none, or it can't be read (nothing to lose).
    An answer cut off half way throws, so the send tries again later */
-async function clLook(c){const r=await fetch(CL_URL+c.code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+async function clLook(c){clOkAt=0;const r=await fetch(CL_URL+c.code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
   if(r.status===404){clOkAt=Date.now();return true;}
   if(!r.ok)throw new Error("cloud "+r.status);
   const a=await r.json();let d=null;try{const b=buRead(a&&a.code);d=b.kind==="full"?b.data:null;}catch(e){}
@@ -4634,7 +4636,7 @@ async function clSend(leaving){clearTimeout(clTimer);clTimer=0;const c=clState()
   if(fp===c.fp&&!clForce){clDirty=false;return;}
   if(leaving&&(code.length>CL_KEEPALIVE||clBusy||Date.now()-clOkAt>CL_LOOKED))return;   // too big to go as the page closes, or not sure whose copy is up there: it goes next time
   if(!c.code){c.code=clNew();clStore();}
-  clDirty=false;clBusy=true;const was=clForce;clForce=false;
+  clDirty=false;clBusy=true;const was=clForce,away=clAway;clForce=false;
   try{if(!leaving&&!await clLook(c)){clErr="newer";toast("Another phone has a different game in your cloud backup. See Saves.",5000);return;}
     c.tryFp=fp;clStore();
     const r=await fetch(CL_URL+c.code,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({savedAt:Date.now(),code}),keepalive:leaving,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
@@ -4642,7 +4644,7 @@ async function clSend(leaving){clearTimeout(clTimer);clTimer=0;const c=clState()
     else if(!r.ok)throw new Error("cloud "+r.status);
     else{c.last=Date.now();c.fp=fp;delete c.tryFp;clOkAt=Date.now();clErr="";clStore();}}
   catch(e){clDirty=true;clForce=was;clErr=navigator.onLine===false?"offline":"failed";if(!leaving)clTimer=setTimeout(()=>clSend(false),CL_RETRY);}
-  finally{clBusy=false;clRender();}}
+  finally{clBusy=false;if(away!==clAway)clOkAt=0;clRender();}}   // answered after the page was away: not a fresh look
 
 /* ---- the Cloud backup block (the Saves and backups sheet) ---- */
 function clAgo(t){const m=Math.round((Date.now()-t)/6e4);if(m<1)return"just now";if(m<60)return m+" min ago";
@@ -4710,7 +4712,8 @@ if(typeof document!=="undefined"){   // (check-savecode.js loads this file in no
     else if(t.hasAttribute("data-cl-keep")){if(!clThere||!confirm("Put this phone's game in the cloud? It replaces the other phone's copy there."))return;
       c.fp=clFpOf(clThere);clThere=null;clErr="";clStore();clForce=clDirty=true;clSend(false);clRender();}});
   addEventListener("pagehide",()=>{if(clDirty)clSend(true);});
-  document.addEventListener("visibilitychange",()=>{if(document.hidden&&clDirty)clSend(true);});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){clOkAt=0;clAway++;}   // back again: the last look is old news
+    if(clDirty){if(document.hidden)clSend(true);else clSoon();}});   // and a send that waited is timed again
   addEventListener("online",()=>{if(clDirty)clSend(false);});}
 /* ===================== app/menu.js: Settings in the shared Longlight menu layout (1.7.4.0) =====================
    Kelbo, 8 December 2026: one settings layout in every Longlight game, each keeping its own look. Burn Rate keeps its

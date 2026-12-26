@@ -24,6 +24,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const getF=(d,f)=>f.split(".").reduce((o,k)=>o[k],d);
 function setF(d,f,v){const k=f.split(".");let o=d;for(let i=0;i<k.length-1;i++)o=o[k[i]];o[k[k.length-1]]=v;}
 const r1=v=>Math.round(v*10)/10;
+const f1=v=>Math.floor(v*10+1e-6)/10;   // rounded down: a limit the motor check compares with, which must never round past it
 
 /* ---- the controls on each tab, as data. type: pick (cards), seg (segmented buttons), step (- n +), slide ---- */
 function controls(tab,d){
@@ -37,10 +38,10 @@ function controls(tab,d){
     {f:"grain.segLen",type:"slide",label:cored?"Segment length":"Piece length",g:"web",unit:"mm",min:10,max:Math.max(60,Math.round(d.case.id*5)),step:1},
     cored&&{f:"grain.coreD",type:"slide",label:"Core diameter",g:"core",unit:"mm",min:2,max:r1(od-(sh.ls?4:3)),step:0.5},
     u("pts")&&{f:"grain.pts",type:"step",label:gs==="star"?"Points":gs==="finocyl"?"Fins":"Slots",g:"starPoints",min:gs==="star"?3:2,max:12},
-    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:r1(room),step:0.5},
+    u("ptLen")&&{f:"grain.ptLen",type:"slide",label:gs==="star"?"Point reach past the core":gs==="finocyl"?"Fin reach past the core":"Slot reach past the core",g:"pointDepth",unit:"mm",min:1,max:f1(room),step:0.5},
     u("ptW")&&{f:"grain.ptW",type:"slide",label:gs==="finocyl"?"Fin width":"Slot width",g:"slotWidth",unit:"mm",min:1,max:r1(Math.max(1.5,d.grain.coreD)),step:0.5},
     u("finLen")&&{f:"grain.finLen",type:"slide",label:"Finned length (aft end)",g:"finLength",unit:"mm",min:5,max:Math.max(6,d.grain.segLen),step:1},
-    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:r1(room),step:0.5}
+    u("offset")&&{f:"grain.offset",type:"slide",label:"Core offset",g:"coreOffset",unit:"mm",min:0,max:f1(room),step:0.5}
   ].filter(Boolean);
   if(tab==="nozzle")return[
     {f:"nozzle.mat",type:"pick",label:"Throat material",g:"throatMat",items:S.THROATS,
@@ -77,7 +78,7 @@ function clampDesign(d){
   const od=c.id-2*c.linerThk;
   const sh=BURN_SIM.GRAIN_SHAPES[g.shape];BURN_SIM.normDesign(d);
   if(g.shape!=="end"){g.coreD=Math.max(2,Math.min(g.coreD,r1(od-(sh&&sh.ls?4:3))));z.throatD=Math.min(z.throatD,r1(g.coreD-0.5));}
-  if(sh&&sh.ls){const room=Math.max(1,r1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
+  if(sh&&sh.ls){const room=Math.max(1,f1((od-g.coreD)/2-BURN_SIM.TUNING.lsWebMin));
     g.ptLen=Math.max(1,Math.min(g.ptLen,room));g.offset=Math.max(0,Math.min(g.offset,room));g.ptW=Math.max(1,Math.min(g.ptW,g.coreD));
     g.finLen=Math.max(5,Math.min(g.finLen,g.segLen));if(g.shape==="star")g.pts=Math.max(3,g.pts);}
   else z.throatD=Math.min(z.throatD,r1(od-1));

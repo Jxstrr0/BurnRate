@@ -26,15 +26,15 @@ function designErrors(d){
     if(z.throatD>=g.coreD)add("nozzle.throatD",`The throat (${z.throatD} mm) is as wide as the core (${g.coreD} mm): the port would choke instead of the nozzle.`);
   }
   if(sh&&sh.ls&&g.coreD>=2&&g.coreD<=od-2){
-    const room=(od-g.coreD)/2-TUNING.lsWebMin;   // mm of propellant outside the core, less the thinnest web allowed
+    const room=(od-g.coreD)/2-TUNING.lsWebMin;   // mm of propellant outside the core, less the thinnest web allowed (the 1e-6 below is for floating point)
     const u=f=>sh.uses.includes(f);
     if(u("pts")&&!(g.pts>=(g.shape==="star"?3:2)&&g.pts<=12&&Math.round(g.pts)===g.pts))add("grain.pts",g.shape==="star"?"3 to 12 points.":"2 to 12 slots.");
     if(u("ptLen")&&!(g.ptLen>=1))add("grain.ptLen","The points need to reach at least 1 mm past the core.");
-    else if(u("ptLen")&&g.ptLen>room)add("grain.ptLen",`The points reach ${g.ptLen} mm past the core; this grain has room for ${Math.max(0,room).toFixed(1)} mm.`);
+    else if(u("ptLen")&&g.ptLen>room+1e-6)add("grain.ptLen",`The points reach ${g.ptLen} mm past the core; this grain has room for ${Math.max(0,room).toFixed(1)} mm.`);
     if(u("ptW")&&!(g.ptW>=1&&g.ptW<=g.coreD))add("grain.ptW",`Slot width must be 1 mm to the core's ${g.coreD} mm.`);
     if(u("finLen")&&!(g.finLen>=5&&g.finLen<=g.segLen))add("grain.finLen","The fins run 5 mm up to the whole segment.");
     if(u("offset")&&!(g.offset>=0))add("grain.offset","The offset can't be negative.");
-    else if(u("offset")&&g.offset>room)add("grain.offset",`The core moved ${g.offset} mm leaves under ${TUNING.lsWebMin} mm of propellant at the wall.`);}
+    else if(u("offset")&&g.offset>room+1e-6)add("grain.offset",`The core moved ${g.offset} mm leaves under ${TUNING.lsWebMin} mm of propellant at the wall.`);}
   if(!(z.throatD>=1&&z.throatD<od))add("nozzle.throatD","Throat must be at least 1 mm and narrower than the grain.");
   if(!(z.exitD>=z.throatD))add("nozzle.exitD","The exit can't be narrower than the throat.");
   else if(z.exitD>c.id+2*c.wall+20)add("nozzle.exitD","The exit is much wider than the motor.");

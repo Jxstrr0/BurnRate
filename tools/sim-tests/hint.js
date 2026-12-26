@@ -25,6 +25,14 @@ module.exports = ({ SIM, check }) => {
     if (SIM.hint(c, bad, { tGrain: 20, tier: 1 }).kind !== "broken") throw new Error("a broken motor got a hint");
     return n + " designs";
   });
+  check("hint: a part from a tier the player has open is never the problem, and one they don't have still is", () => {
+    const c = SIM.contractById("dala-g48"), d = clone(c.solution); d.case.mat = "cromo";
+    if (!(SIM.CASES.cromo.tier > c.tier)) throw new Error("this check needs a part above the job's tier");
+    const refused = t => SIM.designScore(c, d, 20, H.steps, t).parts.some(p => p.kind === "refused");
+    if (refused(2)) throw new Error("the yardstick refuses a part the player owns");
+    if (!refused(1) || !refused()) throw new Error("a locked part went through");
+    const h = SIM.hint(c, d, { tGrain: 20, tier: 2 }); if (h.issue && h.issue.kind === "refused") throw new Error("the hint blames it: " + h.issue.text);
+  });
   check("hint: every job's starting motor gets an honest hint, and the named move really helps", () => {
     const kinds = {};
     for (const c of SIM.CONTRACTS) {

@@ -1,8 +1,9 @@
 /* ===================== sim/hint.js: the bench's yardstick and the stuck hint (1.7) =====================
-   designScore(c, d, tGrain, steps) says how far a design is from a clean delivery of contract c, by the predictor alone:
+   designScore(c, d, tGrain, steps, tier) says how far a design is from a clean delivery of contract c, by the predictor alone:
      0 is a motor in the middle of every spec band, with no flag and a margin under every rating. It returns {s, parts, p,
      refused}: parts lists what makes up the score, each {kind, key, s} (kind: flag, margin, refused, launch or spec; a spec
      part also has dir: "low", "high" or "edge"), biggest first. A design the predictor can't run scores 1e9.
+     tier is the parts tier the player has (the job's own when left out): a part above it is refused.
    hintMove(d, f, kind, step, dir) makes one of a player's moves (HINT.moves, data/tuning.js) on a copy of d, or null.
    hint(c, d, o) is the hint: o = {tGrain, tier}. It tries every move one step each way, every part in HINT.picks the
      player has (the igniter one size either way), and the job's own solution's parts (HINT.parts) one at a time, and names the one that cuts the score most:
@@ -18,7 +19,8 @@
    no clock, no randomness. */
 const HINT_OVER={liner:(q,m)=>q.tb/m.linerRating,burst:(q,m)=>q.Pmax/m.pUlt,yield:q=>1/q.sf,closure:q=>1/q.closureSf,
   pt:q=>TUNING.ptWarn/q.pt0,chuff:(q,m)=>m.prop.pMin*1e6/q.pLow};
-function designScore(c,d,tGrain,steps){
+function designScore(c,d,tGrain,steps,tier){
+  tier=tier||c.tier;
   const H=HINT,parts=[],add=(o,s)=>{o.s=s;parts.push(o);return s;};
   let p;try{p=predict(d,standCond(c,{tGrain}),steps?{steps}:undefined);}catch(e){return{s:1e9,parts};}
   if(!p.ok)return{s:1e9,parts};
@@ -30,13 +32,13 @@ function designScore(c,d,tGrain,steps){
   for(const w of q.warnings)s+=add({kind:"flag",key:w.key,sev:w.sev,text:w.text},(w.sev==="crit"?H.critW:H.warnW)*(1+Math.max(0,(over[w.key]||1)-0.9)*10));
   /* a careful player keeps a margin under every rating, flagged or not: real motors scatter round the prediction */
   for(const key of["liner","burst","yield","closure","chuff"]){const o=over[key];if(o>H.margin&&isFinite(o))s+=add({kind:"margin",key},20*(o-H.margin)**2);}
-  const k=Object.assign({},c,{stand:STANDS[c.stand]}),refused=preFire(k,d,p.motor,{tier:c.tier,sum:q});
+  const k=Object.assign({},c,{stand:STANDS[c.stand]}),refused=preFire(k,d,p.motor,{tier,sum:q});
   for(const r of refused)s+=add({kind:"refused",key:r.field,text:r.text},H.refuseW);
   let sum=q;
   if(c.flight){
     const fp=predictFlight(d,p.motor,p.run,c.flight.payload);if(!fp)return{s:1e9,parts};
     sum=Object.assign({},q,{apogee:fp.apogee});
-    for(const r of preLaunch(d,p.motor,p.run,c.flight.payload,c.tier))s+=add({kind:"launch",key:r.field,text:r.text},H.refuseW);}
+    for(const r of preLaunch(d,p.motor,p.run,c.flight.payload,tier))s+=add({kind:"launch",key:r.field,text:r.text},H.refuseW);}
   for(const ck of specCheck(c.spec,sum,p.motor)){
     const{lo,hi,v}=ck,o={kind:"spec",key:ck.k,v,lo,hi};
     if(lo!=null&&hi!=null){const e=Math.abs(v-(lo+hi)/2)/((hi-lo)/2);o.dir=v<lo?"low":v>hi?"high":"edge";s+=add(o,Math.max(0,e-H.bandIn)**2*4);}
@@ -77,11 +79,11 @@ function hintSwap(c,d,f,v){
   return normDesign(t);}
 function hint(c,d,o){
   o=o||{};const H=HINT,tG=o.tGrain==null?TUNING.tRef:o.tGrain,tier=o.tier||c.tier||1;
-  const base=designScore(c,d,tG,H.steps);
+  const base=designScore(c,d,tG,H.steps,tier);
   if(base.s>=1e9)return{kind:"broken"};
   if(base.s<H.sound)return{kind:"sound",base};
   const issue=base.parts[0];
-  let best=null;const keep=(t,res)=>{if(!t)return;const r=designScore(c,t,tG,H.steps);if(r.s<base.s*(1-H.gain)&&(!best||r.s<best.to))best=Object.assign(res,{to:r.s});};
+  let best=null;const keep=(t,res)=>{if(!t)return;const r=designScore(c,t,tG,H.steps,tier);if(r.s<base.s*(1-H.gain)&&(!best||r.s<best.to))best=Object.assign(res,{to:r.s});};
   for(const[f,step,kind]of H.moves)for(const dir of[1,-1])keep(hintMove(d,f,kind,step,dir),{kind:"move",f,dir});
   for(const f of H.picks){
     if(f.startsWith("airframe.")&&!c.flight)continue;

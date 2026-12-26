@@ -77,6 +77,30 @@ module.exports = ({ SIM, check, near }) => {
     if (g.failure && g.failure.key === "burnthrough") throw new Error("thick liner burned through");
   });
 
+  check("failure: a hang fire's report gives the strength the igniter delivered, and rates it by the bench's number", () => {
+    const d = JSON.parse(JSON.stringify(SIM.contractById("dala-g48").solution)); d.igniter = "xs";
+    let p; for (let L = d.grain.segLen; L < 120; L++) { d.grain.segLen = L; p = SIM.predict(d, { tGrain: 14 }); if (p.ok && p.run.ign.strength <= 0.285) break; }
+    const rated = p.run.ign.strength; let n = 0;
+    for (let i = 0; i < 60; i++) {
+      const f = SIM.fire(d, { tGrain: 14 }, "hang/" + i); if (!f.failure || f.failure.key !== "hangfire") continue; n++;
+      const said = +/strength ([\d.]+), under/.exec(f.failure.text)[1];
+      near(said, rated * f.draws.ignMul, 0.0051, "the strength in the report");
+      if (said > 0.3) throw new Error(`${said} said to be under 0.30`);
+      if (!f.factors.find(x => x.key === "margin").text.includes("rated strength is " + rated.toFixed(2))) throw new Error("the rated strength isn't the bench's");
+    }
+    if (n < 10) throw new Error("only " + n + " hang fires"); return n + " hang fires";
+  });
+
+  check("failure: a burst's batch line agrees with the batch: faster never lowers the pressure, slower never raises it", () => {
+    const c = SIM.contractById("first-light"); let n = 0, ign = 0;
+    for (let i = 0; i < 60; i++) {
+      const f = SIM.fire(JSON.parse(JSON.stringify(c.start)), { tGrain: 14 }, "batch/" + i); if (!f.failure || f.failure.key !== "cato") continue; n++;
+      const b = f.factors.find(x => x.key === "batch"); if ((f.draws.aMul - 1) * b.pct < 0) throw new Error(b.text);
+      const g = f.factors.find(x => x.key === "igniter"); if (g) { ign++; if ((f.draws.ignMul - 1) * g.pct < 0) throw new Error(g.text); }
+    }
+    if (n < 30 || !ign) throw new Error(`${n} bursts, ${ign} igniter lines`); return `${n} bursts, ${ign} with an igniter line`;
+  });
+
   check("failure: a micro igniter in a big motor hangs fire; the reference igniter lights it", () => {
     const big = SIM.REF_DESIGNS["98mm 5-seg BATES, Ox, composite"];
     const f = SIM.fire(set(clone(big), "igniter", "xs"), noon, "f1");

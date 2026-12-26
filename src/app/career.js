@@ -51,7 +51,7 @@ function newCareerSheet(){
     closeSheet();renderTitle();if(firstWanted()){firstStart(true);return;}openBoard();toast(`${name} signs the lease on Stand 3.`);});}
 
 /* ---- the board ---- */
-function openBoard(){GAME.contract=null;renderBoard();showScreen("board");buRemind();coachBoard();}
+function openBoard(){GAME.contract=null;renderBoard();showScreen("board");buRemind();if(S.career&&S.career.unnamed)firstName();else coachBoard();}
 function dueText(car,job){const left=job.due-car.day;
   if(left>1)return`${left} range days left`;if(left===1)return"due tomorrow";if(left===0)return"due today";
   const ls=BURN_SIM.lateShare(job,car.day);return`${ls.late} day${ls.late>1?"s":""} late · pay ${Math.round(ls.mul*100)}%`;}

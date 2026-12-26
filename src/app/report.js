@@ -213,9 +213,9 @@ function initReportTap(){
   for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,()=>{held=false;});}
 function initReport(){
   $("rpBody").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;showScreen("design");drawAll();goToField(b.dataset.goto);}
-    else if(b.id==="rpBench"){showScreen("design");drawAll();}
-    else if(b.id==="rpAgain"){showScreen("design");drawAll();toStand();}
+    if(b.dataset.goto){if(GAME.last&&GAME.last.replay)return;toBench();goToField(b.dataset.goto);}
+    else if(b.id==="rpBench")toBench();
+    else if(b.id==="rpAgain"){toBench();toStand();}
     else if(b.id==="rpBoard")openBoard();
     else if(b.id==="rpLog")openLogbook();
     else if(b.id==="rpShare")shareDaily();

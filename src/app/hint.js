@@ -89,4 +89,4 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("#sheet [data-hint],#sheet [data-hintgo],#rpHint");if(!b)return;
   if(b.id==="rpHint"){askHint("free");return;}
   if(b.dataset.hint){askHint(b.dataset.hint);return;}
-  const f=b.dataset.hintgo;closeSheet();if($("design").hidden){showScreen("design");drawAll();}goToField(f);});
+  const f=b.dataset.hintgo;closeSheet();if($("design").hidden)toBench();goToField(f);});

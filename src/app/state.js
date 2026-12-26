@@ -31,14 +31,14 @@ function toast(msg,ms){const t=$("toast");t.textContent=msg;t.classList.add("on"
 
 /* ---- the sheet: a bottom drawer. Adapted from Escapement openSheet / sheetHist in src/app/state.js (12 November 2026):
    the phone's Back button closes an open sheet instead of leaving the game. One history entry is pushed when a sheet opens
-   and left in place when it closes; the next sheet reuses it. ---- */
-let sheetBack=null,sheetPushed=false;
+   and left in place when it closes; the next sheet reuses it (over: it sits above a screen's own entry). Back itself is
+   answered in one place, app/designer.js. sheetDone: what a sheet wants done however it is closed. ---- */
+let sheetBack=null,sheetDone=null;
 const sheetOn=()=>$("sheet").classList.contains("on");
-function openSheet(title,html){sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
+function openSheet(title,html){sheetDone=null;sheetBack=sheetOn()?sheetBack:document.activeElement;$("sheetTitle").textContent=title;$("sheetPrev").hidden=true;
   const ob=$("sheetBody"),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;sheetHist();
   $("sheet").classList.add("on");$("scrim").classList.add("on");$("sheetBody").scrollTop=0;$("sheetClose").focus({preventScroll:true});}
-function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;}
-function sheetHist(){if(sheetPushed)return;try{history.pushState({brnSheet:1},"");sheetPushed=true;}catch(e){}}
-window.addEventListener("popstate",()=>{if(!sheetPushed)return;sheetPushed=false;if(sheetOn())closeSheet();});
+function closeSheet(){$("sheet").classList.remove("on");$("scrim").classList.remove("on");if(sheetBack&&sheetBack.focus)sheetBack.focus({preventScroll:true});sheetBack=null;const f=sheetDone;sheetDone=null;if(f)f();}
+function sheetHist(){const h=history.state||{};if(h.brnSheet)return;try{history.pushState({brnSheet:1,over:h.brnScreen?1:0},"");}catch(e){}}
 $("sheetClose").addEventListener("click",closeSheet);$("scrim").addEventListener("click",closeSheet);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheetOn())closeSheet();});

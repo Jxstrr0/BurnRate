@@ -74,7 +74,8 @@ function buUnzip(str){
   return out;}
 /* FNV-1a of the body, as 6 base64url characters: a missing, extra or changed character almost surely won't match */
 function buSum(body){let h=2166136261;for(let i=0;i<body.length;i++){h^=body.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
-  let s="";for(let i=0;i<6;i++){s+=BU_B64[h&63];h=Math.floor(h/64);}return s;}
+  return buSumText(h);}
+function buSumText(h){let s="";for(let i=0;i<6;i++){s+=BU_B64[h&63];h=Math.floor(h/64);}return s;}
 
 /* ---- making a code ---- */
 function buStored(k){try{const j=localStorage.getItem(k);if(!j)return null;const o=JSON.parse(j);return o&&typeof o==="object"&&!Array.isArray(o)?o:null;}catch(e){return null;}}
@@ -96,6 +97,17 @@ function buFullOk(d){return buObj(d)&&d.v===BU_V&&buSaveOk(d.save)&&Array.isArra
 
 /* ---- reading a code: {kind:"full",data}. Spaces, line breaks and text around the code are fine.
    Throws buFail(...) with a message for the player. ---- */
+const BU_GAP=/[\s​-‍⁠﻿]+/;
+/* words pasted after a code ("BRN1:... Sent from my iPhone") run into it once the spaces are out, and the checksum fails.
+   So look for the longest start of the text that ends at a space and has its own right checksum: its body, or "" */
+function buCut(text){
+  const words=String(text).slice(String(text).search(/B\s*R\s*N\s*\d+\s*:/)).replace(/^[^:]*:/,"").split(BU_GAP),ends=new Set();let c="";
+  for(const w of words){const bad=w.search(/[^A-Za-z0-9_-]/);c+=bad<0?w:w.slice(0,bad);ends.add(c.length);if(bad>=0)break;}
+  let h=2166136261,body="";   // buSum's hash, kept going: one pass however many words there are
+  for(let i=0;i<=c.length-6;i++){
+    if(i&&ends.has(i+6)&&buSumText(h)===c.slice(i,i+6))body=c.slice(0,i);
+    h^=c.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}
+  return body;}
 function buRead(text){
   const s=String(text==null?"":text).replace(/[\s​-‍⁠﻿]+/g,"");
   if(!s)throw buFail("empty");
@@ -107,8 +119,8 @@ function buRead(text){
   if(n!==BU_V)throw buFail(n>BU_V?"newer":"notcode");
   const c=s.slice(m.index+m[0].length).replace(/[^A-Za-z0-9_-].*$/,"");   // drop quotes or punctuation pasted after it
   if(c.length<7)throw buFail("damaged");
-  const body=c.slice(0,-6);
-  if(buSum(body)!==c.slice(-6))throw buFail("damaged");
+  let body=c.slice(0,-6);
+  if(buSum(body)!==c.slice(-6)){body=buCut(text);if(!body)throw buFail("damaged");}
   let d;try{d=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(buUnzip(body))));}catch(e){throw buFail("damaged");}
   if(!buFullOk(d))throw buFail("bad");
   return{kind:"full",data:d};}
@@ -162,6 +174,7 @@ function buRestore(text,err){
   if(!confirm(buAsk(r.data)))return;
   if(!buWrite(r.data)){say("store");return;}
   if(!hydrate(r.data.save)){say("bad");return;}
+  savTake();
   loadLib();
   closeSheet();applyLoaded("Backup restored");buPersist();return true;}   // true: restored (the cloud restore, app/cloud.js, needs to know)
 

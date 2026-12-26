@@ -66,6 +66,32 @@ module.exports = ({ SIM, check, near }) => {
     return `waited ${n} days (money ${m0} at start)`;
   });
 
+  check("career: short of money right after a lease, there is always a job on the board the money covers, or a wait for one", () => {
+    const cost = c => SIM.firingCost(c.stand, SIM.motorFromDesign(c.solution), c.solution, "dusk", !!c.flight, c.lot ? C.lot.n : 1).total;
+    let kept = 0, waited = 0;
+    for (const [tier, stands, money] of [[2, ["s3", "s2"], -700], [2, ["s3", "s2"], 0], [3, ["s3", "s2", "s1"], -1200], [3, ["s3", "s2", "s1"], 296], [4, ["s3", "s2", "s1"], 300]]) for (const back of [true, false]) {
+      const car = SIM.newCareer("short", "Short"); Object.assign(car, { tier, money, day: 50, hut: 1 });
+      for (const s of stands) car.stands[s] = true;
+      for (const c of SIM.CONTRACTS) if (c.tier < tier) car.done[c.id] = { letter: "B", day: 40, paid: 1, times: 1, again: c.repeat ? (back ? 45 : 57) : null };
+      const can = () => SIM.board(car).filter(c => car.stands[c.stand] && !SIM.canTake(car, c.id) && SIM.canAfford(car, cost(c)));
+      if (SIM.isBroke(car)) throw new Error("the restart covers this one, not the board");
+      if (SIM.board(car).length > C.boardMax) throw new Error("more cards than the board holds");
+      if (!can().length) {
+        const n = SIM.boardShort(car) ? SIM.waitForWork(car) : 0; if (!n) throw new Error(`tier ${tier}, ${money} cr: no job to pay for and nothing to wait for`);
+        waited++;
+        if (!can().length) throw new Error(`tier ${tier}, ${money} cr: waited ${n} days for a job the money doesn't cover`);
+      } else kept++;
+      /* with money in hand the board is what it always was: new work first */
+      car.money = 99999; if (SIM.boardShort(car) || SIM.board(car).some((c, i, b) => i && car.done[b[i - 1].id] && !car.done[c.id])) throw new Error("the board changed for a career with money");
+    }
+    if (!kept || !waited) throw new Error("the check never saw both ways out");
+    /* every amount of money either pays for some job or offers the restart: no gap between them */
+    const low = Math.min(...SIM.CONTRACTS.filter(c => c.stand === "s3").map(cost)), edge = SIM.newCareer("edge", "Edge");
+    edge.money = low - C.overdraft; if (SIM.isBroke(edge)) throw new Error("broke with a job's money left");
+    edge.money--; if (!SIM.isBroke(edge)) throw new Error("no job can be paid for and no restart is offered");
+    return `${kept} kept a job, ${waited} waited for one`;
+  });
+
   check("career: facilities need reputation and money; Stand 2 opens tier 2; going broke offers a tier restart", () => {
     const car = SIM.newCareer("f", "Fac");
     if (!SIM.canBuy(car, "s2")) throw new Error("bought Stand 2 with no reputation");

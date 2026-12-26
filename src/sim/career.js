@@ -50,16 +50,31 @@ function basePay(car,c){const d=car.done[c.id];return CR(d&&c.repeat?c.pay*c.rep
 /* the capstone (contract.final) only comes on the board once every other tender has been won */
 const finalOpen=car=>CONTRACTS.every(c=>!c.lot||c.final||car.done[c.id]);
 const offered=(car,c)=>(c.tier||1)<=car.tier&&!car.jobs[c.id]&&(!c.final||finalOpen(car));
+/* what the firing that delivers a job costs with the game's own sample motor (contract.solution): the yardstick for "could
+   this job be paid for?" */
+const JOB_COST={};
+function jobCost(c){return JOB_COST[c.id]||(JOB_COST[c.id]=firingCost(c.stand,motorFromDesign(c.solution),c.solution,c.slot||"dusk",!!c.flight,c.lot?CAREER.lot.n:1).total);}
+const payable=(car,c)=>!!c&&!!car.stands[c.stand]&&!(c.slot==="hut"&&!car.hut)&&canAfford(car,jobCost(c));
+/* short: the money covers no job in hand and none of these. New work alone can fill the board right after a lease, all of
+   it on the dear new stand; then the last card goes to the first older job the money does cover, so there is always a
+   way on (1.9.1.3). If that job isn't back yet, waiting (nextWork) goes to the day it is. */
+const short=(car,list)=>!Object.keys(car.jobs).some(id=>payable(car,contractById(id)))&&!list.some(c=>payable(car,c));
 function board(car){
+  const all=allOffers(car),top=all.slice(0,CAREER.boardMax);
+  if(all.length>top.length&&short(car,top)){const c=all.slice(CAREER.boardMax).find(x=>payable(car,x));if(c)top[top.length-1]=c;}
+  return top;}
+function allOffers(car){
   const rank=c=>car.done[c.id]?2:(c.tier||1)===car.tier?0:1;
   return CONTRACTS.filter(c=>{if(!offered(car,c))return false;const d=car.done[c.id];
     if(car.retender&&car.retender[c.id]>car.day)return false;
-    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]).slice(0,CAREER.boardMax);}
+    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]);}
 /* the next day something comes back on the board (a repeat order or a lost tender), or null if nothing ever will.
-   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. */
-function nextWork(car){let best=null;
+   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. So does a
+   board with nothing on it the money covers (boardShort): then only a job it does cover counts. */
+const boardShort=car=>short(car,board(car));
+function nextWork(car){let best=null;const now=board(car),need=now.length>0&&short(car,now);
   for(const c of CONTRACTS){if(!offered(car,c))continue;const d=car.done[c.id];
-    if(d&&!c.repeat)continue;
+    if(d&&!c.repeat||need&&!payable(car,c))continue;
     const ready=Math.max(d?d.again:car.day,(car.retender&&car.retender[c.id])||0);
     if(ready>car.day&&(best===null||ready<best))best=ready;}
   return best;}
@@ -82,9 +97,9 @@ function dropJob(car,id){delete car.jobs[id];}
 function lateShare(job,day){const late=Math.max(0,day-job.due);return{late,mul:Math.max(CAREER.lateFloor,1-CAREER.lateCut*late)};}
 /* can this firing go ahead? the money may dip into the overdraft, no further */
 function canAfford(car,cost){return car.money-cost>=-CAREER.overdraft;}
-/* broke: not even the cheapest motor on the cheapest stand you have could be paid for */
-function isBroke(car){const fee=Math.min(...Object.keys(car.stands).filter(s=>car.stands[s]).map(s=>STANDS[s].fee));
-  return!canAfford(car,fee+CAREER.shopBase+20);}
+/* broke: not even the cheapest job on the stands you have could be paid for (jobCost, so a career can't sit just above
+   the line with no job to fire and no restart, 1.9.1.3) */
+function isBroke(car){return!canAfford(car,Math.min(...CONTRACTS.filter(c=>car.stands[c.stand]).map(jobCost)));}
 function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.broke++;}
 /* settle one firing: charge it, then (on a contract pass) pay, earn reputation and finish the job. The day moves on.
    Returns what happened, for the report and the logbook. */
@@ -120,5 +135,5 @@ function buy(car,id){const e=canBuy(car,id);if(e)return e;const f=FACILITIES[id]
 /* the logbook keeps what's needed to fire the same motor again for its report: the dice come from the seed */
 function logFiring(car,e){car.no++;e.no=car.no;car.log.push(e);if(car.log.length>CAREER.logMax)car.log.splice(0,car.log.length-CAREER.logMax);return e;}
 function fireSeed(car,key,n){return car.seed+"/"+key+"/"+n;}
-Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
+Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,boardShort,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
   restartTier,settle,canBuy,owns,buy,logFiring,fireSeed});

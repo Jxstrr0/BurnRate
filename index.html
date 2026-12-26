@@ -2036,16 +2036,31 @@ function basePay(car,c){const d=car.done[c.id];return CR(d&&c.repeat?c.pay*c.rep
 /* the capstone (contract.final) only comes on the board once every other tender has been won */
 const finalOpen=car=>CONTRACTS.every(c=>!c.lot||c.final||car.done[c.id]);
 const offered=(car,c)=>(c.tier||1)<=car.tier&&!car.jobs[c.id]&&(!c.final||finalOpen(car));
+/* what the firing that delivers a job costs with the game's own sample motor (contract.solution): the yardstick for "could
+   this job be paid for?" */
+const JOB_COST={};
+function jobCost(c){return JOB_COST[c.id]||(JOB_COST[c.id]=firingCost(c.stand,motorFromDesign(c.solution),c.solution,c.slot||"dusk",!!c.flight,c.lot?CAREER.lot.n:1).total);}
+const payable=(car,c)=>!!c&&!!car.stands[c.stand]&&!(c.slot==="hut"&&!car.hut)&&canAfford(car,jobCost(c));
+/* short: the money covers no job in hand and none of these. New work alone can fill the board right after a lease, all of
+   it on the dear new stand; then the last card goes to the first older job the money does cover, so there is always a
+   way on (1.9.1.3). If that job isn't back yet, waiting (nextWork) goes to the day it is. */
+const short=(car,list)=>!Object.keys(car.jobs).some(id=>payable(car,contractById(id)))&&!list.some(c=>payable(car,c));
 function board(car){
+  const all=allOffers(car),top=all.slice(0,CAREER.boardMax);
+  if(all.length>top.length&&short(car,top)){const c=all.slice(CAREER.boardMax).find(x=>payable(car,x));if(c)top[top.length-1]=c;}
+  return top;}
+function allOffers(car){
   const rank=c=>car.done[c.id]?2:(c.tier||1)===car.tier?0:1;
   return CONTRACTS.filter(c=>{if(!offered(car,c))return false;const d=car.done[c.id];
     if(car.retender&&car.retender[c.id]>car.day)return false;
-    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]).slice(0,CAREER.boardMax);}
+    return!d||(c.repeat&&car.day>=d.again);}).map((c,i)=>[rank(c),i,c]).sort((a,b)=>a[0]-b[0]||(a[0]===2?b[2].pay-a[2].pay:0)||a[1]-b[1]).map(x=>x[2]);}
 /* the next day something comes back on the board (a repeat order or a lost tender), or null if nothing ever will.
-   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. */
-function nextWork(car){let best=null;
+   An empty board offers to wait until then, free, so a player short of money for the next lease is never stuck. So does a
+   board with nothing on it the money covers (boardShort): then only a job it does cover counts. */
+const boardShort=car=>short(car,board(car));
+function nextWork(car){let best=null;const now=board(car),need=now.length>0&&short(car,now);
   for(const c of CONTRACTS){if(!offered(car,c))continue;const d=car.done[c.id];
-    if(d&&!c.repeat)continue;
+    if(d&&!c.repeat||need&&!payable(car,c))continue;
     const ready=Math.max(d?d.again:car.day,(car.retender&&car.retender[c.id])||0);
     if(ready>car.day&&(best===null||ready<best))best=ready;}
   return best;}
@@ -2068,9 +2083,9 @@ function dropJob(car,id){delete car.jobs[id];}
 function lateShare(job,day){const late=Math.max(0,day-job.due);return{late,mul:Math.max(CAREER.lateFloor,1-CAREER.lateCut*late)};}
 /* can this firing go ahead? the money may dip into the overdraft, no further */
 function canAfford(car,cost){return car.money-cost>=-CAREER.overdraft;}
-/* broke: not even the cheapest motor on the cheapest stand you have could be paid for */
-function isBroke(car){const fee=Math.min(...Object.keys(car.stands).filter(s=>car.stands[s]).map(s=>STANDS[s].fee));
-  return!canAfford(car,fee+CAREER.shopBase+20);}
+/* broke: not even the cheapest job on the stands you have could be paid for (jobCost, so a career can't sit just above
+   the line with no job to fire and no restart, 1.9.1.3) */
+function isBroke(car){return!canAfford(car,Math.min(...CONTRACTS.filter(c=>car.stands[c.stand]).map(jobCost)));}
 function restartTier(car){car.money=CAREER.startMoney[car.tier]||CAREER.startMoney[1];car.jobs={};car.broke++;}
 /* settle one firing: charge it, then (on a contract pass) pay, earn reputation and finish the job. The day moves on.
    Returns what happened, for the report and the logbook. */
@@ -2106,7 +2121,7 @@ function buy(car,id){const e=canBuy(car,id);if(e)return e;const f=FACILITIES[id]
 /* the logbook keeps what's needed to fire the same motor again for its report: the dice come from the seed */
 function logFiring(car,e){car.no++;e.no=car.no;car.log.push(e);if(car.log.length>CAREER.logMax)car.log.splice(0,car.log.length-CAREER.logMax);return e;}
 function fireSeed(car,key,n){return car.seed+"/"+key+"/"+n;}
-Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
+Object.assign(SIM,{finalOpen,standCond,newCareer,slotTemp,buildCost,firingCost,fireLot,gradeLot,contractById,basePay,board,boardShort,nextWork,waitForWork,canTake,takeJob,dropJob,lateShare,canAfford,isBroke,
   restartTier,settle,canBuy,owns,buy,logFiring,fireSeed});
 /* ===================== sim/daily.js: the Daily Spec (stage 8) =====================
    dailySpec("YYYY-MM-DD") builds the day's work order from the date alone, so every phone gets the same one:
@@ -5444,9 +5459,10 @@ function specList(c,o){const sl=c.slot&&BURN_SIM.SLOTS[c.slot],tG=sl&&BURN_SIM.s
   return`<ul class="wo-spec">${c.lot&&!(o&&o.practice)?`<li><button type="button" class="gl" data-g="lotTest">Delivered as a lot</button> <b>${BURN_SIM.CAREER.lot.n} motors, ${BURN_SIM.CAREER.lot.need} must pass</b></li>`:""}${c.spec.map(s=>`<li><button type="button" class="gl" data-g="${BURN_SIM.SPEC_INFO[s.k].gloss||"impulse"}">${esc(BURN_SIM.SPEC_INFO[s.k].name)}</button> <b class="mono">${esc(bandText(s))}</b></li>`).join("")}
     ${sl?sl.hut?`<li>Conditioned in the climate plant to <b class="mono">${degC(tG)}</b></li>`:`<li>Fired at <b>${sl.name.toLowerCase()}</b> <span class="mono">(${degC(tG)})</span></li>`:""}
     ${c.flight?`<li>Flies from the <b>launch rail</b> with a <b class="mono">${c.flight.payload} kg</b> payload</li>`:BURN_SIM.STANDS[c.stand].pAmb!=null?`<li>Fires in the <button type="button" class="gl" data-g="altChamber">altitude chamber</button>, at <b class="mono">${(BURN_SIM.STANDS[c.stand].pAmb/1000).toFixed(0)} kPa</b></li>`:c.stand!=="s3"?`<li>On <b>${esc(BURN_SIM.STANDS[c.stand].name)}</b></li>`:""}</ul>`;}
-/* an empty board can skip ahead, free, to the day the next repeat order comes back (Kelbo, 13 November 2026) */
-function waitCard(car,held){const d=BURN_SIM.nextWork(car);if(d===null)return"";const n=d-car.day;
-  return`<div class="row"><button type="button" class="btn" id="bdWait">Wait for orders · ${n} day${n>1?"s":""}</button></div>
+/* an empty board can skip ahead, free, to the day the next repeat order comes back (Kelbo, 13 November 2026). short: the
+   board has work, but none the money covers */
+function waitCard(car,held,short){const d=BURN_SIM.nextWork(car);if(d===null)return"";const n=d-car.day;
+  return`${short?`<p>You can't pay for any of these yet. A smaller job is on its way back.</p>`:""}<div class="row"><button type="button" class="btn" id="bdWait">Wait for orders · ${n} day${n>1?"s":""}</button></div>
     <p class="hint">Repeat orders come back on day ${d}. Waiting costs nothing${held?", but the jobs in hand keep their due days":""}.</p>`;}
 /* what an empty board suggests next, by how far the career has come */
 function emptyHint(car){const S_=BURN_SIM;
@@ -5479,7 +5495,7 @@ function renderBoard(){
     <div><dt><button type="button" class="gl" data-g="reputation">Reputation</button></dt><dd class="mono">${car.rep}</dd></div></dl>
     <div class="row"><button type="button" class="btn sm" id="bdLog">Logbook</button><button type="button" class="btn sm" id="bdFac">Facilities</button><button type="button" class="btn sm" id="bdSaves">Saves</button></div>${nextLease(car)}</section>`;
   if(car.won&&!car.wonSeen)h+=wonCard(car);
-  if(broke)h+=`<section class="card broke"><h3 class="sign">Out of money</h3><p>The bank has stopped lending: not even the smallest motor on your stand can be paid for. Restart tier ${car.tier} with ${fmtCr(S_.CAREER.startMoney[car.tier])} (your jobs in hand are dropped; reputation, facilities and finished work stay), or start a new career.</p>
+  if(broke)h+=`<section class="card broke"><h3 class="sign">Out of money</h3><p>The bank has stopped lending: not even the smallest job on your stand can be paid for. Restart tier ${car.tier} with ${fmtCr(S_.CAREER.startMoney[car.tier])} (your jobs in hand are dropped; reputation, facilities and finished work stay), or start a new career.</p>
     <div class="row"><button type="button" class="btn pri" id="bdRestart">Restart tier ${car.tier}</button><button type="button" class="btn" id="bdNew">New career</button></div></section>`;
   h+=`<h3 class="bd-h">Jobs in hand <span class="hint">${jobs.length} of ${S_.CAREER.maxJobs}</span></h3>`;
   h+=jobs.length?jobs.map(id=>{const c=S_.contractById(id),j=car.jobs[id],late=car.day>j.due;
@@ -5493,7 +5509,7 @@ function renderBoard(){
     return`<article class="wo card"><header><span class="site">${esc(c.client)}</span>${rep?`<span class="tag">Repeat order</span>`:c.tier>1?`<span class="tag">Tier ${c.tier}</span>`:""}</header>
       <h3>${esc(c.title)}</h3><p>${esc(c.brief)}</p>${specList(c)}
       <p class="hint mono">Pays ${fmtCr(S_.basePay(car,c))} · ${c.days} range days to deliver${bestBadge(c.id)}</p>
-      <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")
+      <div class="row"><button type="button" class="btn" data-take="${c.id}"${why?" disabled":""}>Take the job</button>${why?`<span class="hint">${esc(why)}</span>`:""}</div></article>`;}).join("")+(S_.boardShort(car)?waitCard(car,jobs.length,true):"")
     :`<p class="hint">Nothing new on the board today. ${emptyHint(car)}</p>${waitCard(car,jobs.length)}`;
   $("bdList").innerHTML=h;}
 function initBoard(){

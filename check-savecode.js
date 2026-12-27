@@ -432,7 +432,7 @@ check("this phone's cloud key: anything odd in it reads as off with no code, and
 const cloudCheck = async () => {
   const cloud = new Map(); let puts = 0, down = false;
   const net = async (u, o) => { if (down) throw new Error("offline");
-    if (o && o.method === "PUT") { puts++; cloud.set(u, JSON.parse(o.body)); return { ok: true, status: 200 }; }
+    if (o && o.method === "PUT") { puts++; cloud.set(u, JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
     return cloud.has(u) ? { ok: true, status: 200, json: async () => cloud.get(u) } : { ok: false, status: 404 }; };
   const phone = day => { const p = { day }, st = fakeStorage(); st.setItem("brn-cloud", '{"code":"K7QF2MXP9WCDHT4R","on":true}');
     p.c = loadCloud(st, { fetch: net, buMake: () => ({ v: 1, at: Math.random(), save: { day: p.day } }), buCode: d => JSON.stringify(d),
@@ -477,7 +477,7 @@ const awayCheck = async () => {
   const document = { addEventListener: (t, f) => { on[t] = f; }, querySelectorAll: () => [], hidden: false };
   const c = loadCloud(st, { document, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
     buMake: () => ({ v: 1, save: { day } }), buCode: d => JSON.stringify(d), buRead: t => ({ kind: "full", data: JSON.parse(t) }),
-    fetch: async (u, o) => { if (o.method === "PUT") { puts++; up = o.body; if (held) await held; return { ok: true, status: 200 }; }
+    fetch: async (u, o) => { if (o.method === "PUT") { puts++; up = o.body; if (held) await held; return { ok: true, status: 200, json: async () => ({ ok: true }) }; }
       if (deaf) throw new Error("no answer");
       return up ? { ok: true, status: 200, json: async () => JSON.parse(up) } : { ok: false, status: 404 }; } });
   const play = d => { day = d; c.clSoon(); };
@@ -493,6 +493,102 @@ const awayCheck = async () => {
   let answer; held = new Promise(r => { answer = r; }); play(6); await wait(); await view(true); await view(false);   // the answer to this one comes after the page is back
   answer(); await settle(); held = null; newer(60); play(7); await close(); assert.strictEqual(kept(), 60, "an answer that came late counted as a fresh look");
   await view(false); await wait(); assert.strictEqual(c.clStatus(), "Paused", "the next look sees the other phone's game");
+};
+/* two phones sending in the same moment (1.9.1.5): each send says which copy it replaces, and the service refuses it when another got there.
+   The service here follows Longlight's (Kelbo.Website .github/worker/saves.js); set globalThis.CLOUD_SERVICE to run these on the real one */
+const cloudService = globalThis.CLOUD_SERVICE || (() => { const m = new Map(); let clock = 1000;
+  return async (u, o) => { const had = m.get(u), say = (status, a) => ({ ok: status < 400, status, json: async () => a });
+    if (o.method !== "PUT") return had ? say(200, had) : say(404, {});
+    const b = JSON.parse(o.body);
+    if (had && had.code === b.code) return say(200, { ok: true, receivedAt: had.receivedAt, unchanged: true });
+    if (b.over !== undefined && b.over !== (had ? had.receivedAt : 0)) return say(409, { error: "another copy is there", receivedAt: had ? had.receivedAt : 0 });
+    m.set(u, { savedAt: b.savedAt, receivedAt: ++clock, code: b.code }); return say(200, { ok: true, receivedAt: clock }); }; });
+let asking = 0;   // requests the service is still working on
+const settle = async () => { for (let i = 0; i < 40; i = asking ? 0 : i + 1) await new Promise(r => setImmediate(r)); };
+function cloudWorld() {
+  const real = cloudService(), w = { log: [], old: false }, KEY = "K7QF2MXP9WCDHT4R";
+  const pack = d => "BRN1:" + Buffer.from(JSON.stringify(d)).toString("base64url"), open = t => JSON.parse(Buffer.from(t.slice(5), "base64url").toString());
+  w.ask = async (u, o) => { asking++; const r = await real(u, o); let a = await r.json(); asking--; if (w.old) a = Object.assign({}, a, { receivedAt: undefined }); return { ok: r.ok, status: r.status, json: async () => a }; };
+  w.day = async () => { const r = await real("https://saves.longlight.games/v1/burnrate/" + KEY, {}); return r.ok ? open((await r.json()).code).save.day : null; };
+  /* st: the phone's storage (hand the same one over for a second tab, or the game opened again). p.net(send, method, body) can hold or lose a request */
+  w.phone = (day, st) => { const on = {}, p = { day, toasts: [], net: null };
+    if (!st) { st = fakeStorage(); st.setItem("brn-cloud", JSON.stringify({ code: KEY, on: true })); }
+    const document = { addEventListener: (t, f) => { on[t] = f; }, querySelectorAll: () => [], hidden: false }; let timer = null;
+    const c = loadCloud(st, { document, addEventListener: (t, f) => { on[t] = f; }, setTimeout: f => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
+      toast: t => p.toasts.push(t), confirm: () => true, buFiring: () => false, buRestoreOpen() {}, $: () => ({}), buRestore: t => { p.day = open(t).save.day; return true; },
+      buMake: () => ({ v: 1, save: { day: p.day } }), buCode: pack, buRead: t => ({ kind: "full", data: open(t) }),
+      fetch: async (u, o) => { const m = o.method || "GET", b = o.body && JSON.parse(o.body); w.log.push(b ? "PUT " + b.over : m); const send = () => w.ask(u, o); return p.net ? p.net(send, m, b) : send(); } });
+    p.c = c; p.st = st; p.save = d => { p.day = d; c.clSoon(); };
+    p.fire = async () => { const f = timer; timer = null; if (f) f(); await settle(); };   // the wait goes by
+    p.play = async d => { p.save(d); await p.fire(); };
+    p.view = async hidden => { document.hidden = hidden; on.visibilitychange(); await settle(); };
+    p.close = async () => { await p.view(true); on.pagehide(); await settle(); };
+    p.tap = async what => { on.click({ target: { closest: () => ({ dataset: typeof what === "string" ? {} : what, closest: () => ({}), hasAttribute: a => a === what }) } }); await settle(); };
+    return p; };
+  return w;
+}
+const gate = () => { let go; const p = new Promise(r => { go = r; }); p.go = go; return p; };
+const quiet = p => { assert.deepStrictEqual(p.toasts, [], "it spoke of another phone"); assert(p.c.clStatus().startsWith("Backed up"), p.c.clStatus()); };
+const sameMomentCheck = async () => {
+  for (const first of [false, true]) {   // with a copy up there already, and with none
+    const w = cloudWorld(), a = w.phone(1); if (!first) await a.play(2);
+    const b = w.phone(1); if (!first) await b.c.clFind("K7QF2MXP9WCDHT4R", {});
+    const held = gate(); b.net = async (send, m) => { if (m === "PUT") await held; return send(); };
+    await b.play(5); await a.play(9); held.go(); await settle();   // both looked, then both sent
+    assert.strictEqual(await w.day(), 9, "the second send replaced a copy it never saw"); quiet(a);
+    assert.strictEqual(b.c.clStatus(), "Paused"); assert.strictEqual(b.toasts.length, 1); assert(b.c.clHtml().includes("day 9"));
+    /* keep this one: replaces day 9 only. A day 12 that arrives meanwhile is shown instead */
+    const again = gate(); b.net = async (send, m) => { if (m === "PUT") await again; return send(); };
+    await b.tap("data-cl-keep"); await a.play(12); again.go(); await settle();
+    assert.strictEqual(await w.day(), 12, "keep this one replaced a copy the player was never shown"); assert(b.c.clHtml().includes("day 12"));
+    b.net = null; await b.tap("data-cl-keep"); await b.tap("data-cl-keep"); assert.strictEqual(await w.day(), 5); assert.strictEqual(b.c.clStatus().slice(0, 9), "Backed up");
+    await a.play(13); assert.strictEqual(a.c.clStatus(), "Paused");
+    await a.c.clFind("K7QF2MXP9WCDHT4R", {}); await a.play(6); assert.strictEqual(await w.day(), 6, "get that game, then play on");
+  }
+};
+const ownCopyCheck = async () => {
+  /* one phone, plain play: a look and a send each time, as before, and two sends as it closes twice */
+  let w = cloudWorld(), a = w.phone(1); await a.play(1); await a.play(2); a.save(3); await a.close();
+  assert.deepStrictEqual(w.log.map(x => x.split(" ")[0]), ["GET", "PUT", "GET", "PUT", "PUT"]); assert.strictEqual(w.log[1], "PUT 0"); assert(w.log.slice(3).every(x => /^PUT [1-9]\d*$/.test(x)), String(w.log)); assert.strictEqual(await w.day(), 3); quiet(a);
+  /* stored, but the answer got lost */
+  a = w.phone(3, a.st); a.net = async (send, m) => { const r = await send(); if (m === "PUT") throw new Error("lost"); return r; };
+  await a.play(4); assert.strictEqual(a.c.clStatus(), "Not sent"); a.net = null; await a.play(5); assert.strictEqual(await w.day(), 5); quiet(a);
+  /* the same, but it lands late, between the next send's look and its write; closed and opened again in between */
+  let land; a.net = async (send, m) => { if (m === "PUT") { land = send; throw new Error("lost"); } return send(); }; await a.play(6);
+  const re = w.phone(6, a.st); re.net = async (send, m) => { if (m === "PUT" && land) { await land(); land = null; } return send(); };
+  await re.play(7); assert.deepStrictEqual(re.toasts, [], "its own late copy was taken for another phone's"); assert.strictEqual(await w.day(), 6); await re.fire(); assert.strictEqual(await w.day(), 7); quiet(re);
+  /* a send as the page closes whose answer nobody reads, then a quick reopen */
+  re.net = async (send, m) => { await send(); return new Promise(() => {}); }; re.save(8); await re.close(); assert.strictEqual(await w.day(), 8);
+  const next = w.phone(8, re.st); await next.play(9); assert.strictEqual(await w.day(), 9); quiet(next);
+  /* stored, but the answer is cut off after its first line: backed up, and no send goes on it without a look */
+  next.net = async (send, m) => { const r = await send(); return m === "PUT" ? { ok: true, status: 200, json: async () => { throw new TypeError("terminated"); } } : r; };
+  await next.play(10); quiet(next); next.net = null; const n = w.log.length; next.save(11); await next.close(); assert.strictEqual(w.log.length, n);
+  await next.view(false); await next.fire(); assert.strictEqual(await w.day(), 11); quiet(next);
+  /* a double tap on Back up now */
+  next.day = 12; next.tap("data-cl-now"); await next.tap("data-cl-now"); await next.fire(); assert.strictEqual(await w.day(), 12); quiet(next);
+  /* a second tab on this phone sends: then the first one sends, switches off and on, and closes */
+  const tab = w.phone(12, next.st); await tab.play(13); await next.play(14); assert.strictEqual(await w.day(), 14); quiet(next);
+  await tab.play(15); quiet(tab); await next.tap({ cl: "0" }); next.day = 16; await next.tap({ cl: "1" }); assert.strictEqual(await w.day(), 16); quiet(next);
+  await tab.play(17); next.save(18); await next.close(); assert.strictEqual(await w.day(), 17, "a closing tab wrote over what the other one sent");
+  const last = w.phone(19, next.st); await last.play(19); assert.strictEqual(await w.day(), 19); quiet(last);
+};
+const closingCheck = async () => {
+  const w = cloudWorld(), a = w.phone(1); await a.play(1); const b = w.phone(1); await b.c.clFind("K7QF2MXP9WCDHT4R", {}); await a.play(2); a.toasts.length = 0;
+  b.save(50); await b.close(); assert.strictEqual(await w.day(), 2, "a closing page wrote over a copy it never saw"); assert.deepStrictEqual(b.toasts, []);
+  await b.view(false); await b.fire(); assert.strictEqual(b.c.clStatus(), "Paused", "back again: the usual message"); assert(b.c.clHtml().includes("day 2"));
+  const later = w.phone(51, b.st); await later.play(51); assert.strictEqual(later.c.clStatus(), "Paused"); assert.strictEqual(await w.day(), 2);
+  /* the refusal comes in after the page is back: it tries again by itself */
+  const c = w.phone(1); await c.c.clFind("K7QF2MXP9WCDHT4R", {}); await a.play(3); const held = gate(); c.net = async (send, m) => { const r = await send(); await held; return r; };
+  c.save(60); await c.view(true); await c.view(false); held.go(); await settle(); c.net = null; await c.fire(); assert.strictEqual(c.c.clStatus(), "Paused"); assert.strictEqual(await w.day(), 3);
+};
+const oldAnswerCheck = async () => {
+  const w = cloudWorld(), a = w.phone(1); await a.play(1); w.old = true; w.log.length = 0;
+  await a.play(2); a.save(3); await a.close(); assert.deepStrictEqual(w.log, ["GET", "PUT undefined", "PUT undefined"]); assert.strictEqual(await w.day(), 3); quiet(a);
+  /* off: nothing is sent. Offline: it says so, waits, and carries on */
+  await a.view(false); w.old = false; w.log.length = 0; await a.tap({ cl: "0" }); await a.play(4); await a.close(); assert.deepStrictEqual(w.log, []);
+  await a.view(false); a.net = async () => { throw new Error("offline"); }; a.day = 5; await a.tap({ cl: "1" }); assert.strictEqual(a.c.clStatus(), "Not sent"); await a.close(); await a.view(false);
+  a.net = null; await a.fire(); assert.strictEqual(await w.day(), 5); quiet(a);
+  assert(!JSON.stringify([...w.log]).includes("K7QF") && Object.keys(JSON.parse(a.st.getItem("brn-cloud"))).every(k => ["code", "on", "last", "fp", "tryFp"].includes(k)));
 };
 
 check("a backup code never carries this phone's cloud code", () => {
@@ -558,6 +654,10 @@ check("two phones on one cloud code: the one that is behind never writes over th
 check("a look at the cloud that is cut off half way never lets a send write over the copy there; it tries again later (1.9.1.3)", cutOffCheck);
 check("a copy never goes up while Restore from cloud is looking, so the old game can't land on the restored one (1.9.1.3)", restoreRaceCheck);
 check("a closing send goes on a fresh look only: not after the page was away, or after a look failed (1.9.1.4)", awayCheck);
+check("two phones sending in the same moment: the second is refused and asks; Keep this one replaces only the game shown (1.9.1.5)", sameMomentCheck);
+check("a lost answer, a late or closing send, a double tap and a second tab never look like another phone (1.9.1.5)", ownCopyCheck);
+check("a closing page never writes over a copy it hasn't seen, and asks once the game is back (1.9.1.5)", closingCheck);
+check("answers without receivedAt send the old way; backup off sends nothing; offline carries on later (1.9.1.5)", oldAnswerCheck);
 
 (async () => {
 let bad = 0;

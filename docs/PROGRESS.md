@@ -31,6 +31,7 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: the Blockhouse console look: start screen, colours, fonts, icon, link picture | 1.8.0.0 | Done |
 | After 1.0: a round of bug fixes (saves, money, the coached start, small phones) | 1.9.1.3 | Done |
 | After 1.0: cloud backup no longer trusts an old look as the page closes | 1.9.1.4 | Done |
+| After 1.0: two phones backing up in the same moment | 1.9.1.5 | Done |
 | After 1.0: the backup reminder waits and covers no button | 1.9.1.2 | Done |
 | After 1.0: the work orders name the next lease | 1.9.1.1 | Done |
 | After 1.0: the old curve and the target on the bench | 1.9.1.0 | Done |
@@ -41,6 +42,15 @@ The plan is `docs/BURN-RATE-PLAN.md` (stages in section 12). Newest first.
 | After 1.0: made in Canada | 1.7.6.2 | Done |
 | After 1.0: no blue in the night burst's smoke | 1.7.6.3 | Done |
 | After 1.0: how it plays (first firing, big moments, phone controls) | 1.9.0.0 | Done |
+
+## 1.9.1.5: Two phones backing up in the same moment
+
+Kelbo, 26 December 2026: use the cloud service's new check in every game. Two phones that looked seconds apart could still
+replace each other's copy. Now each send names the copy it means to replace (`over`, the service's `receivedAt` from the
+last look), and the service refuses it if another got there first. The game then looks again and shows the same message and
+choices as before; **Keep this one** replaces only the game the player was shown. This phone's own copies (a lost answer, a
+send as the page closed, a second tab) are remembered in `brn-cloud` (`tryFp`), so they never read as another phone
+(`src/app/cloud.js`). To run the new checks in `check-savecode.js` on the real service, set `globalThis.CLOUD_SERVICE`.
 
 ## 1.9.1.4: A closing cloud send goes on a fresh look only
 

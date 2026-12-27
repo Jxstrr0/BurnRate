@@ -17,6 +17,11 @@
    goes if a look in the last five minutes (CL_LOOKED) was fine. A look stops counting when one fails, and when the page has
    been put away and comes back (another phone may have played since); whatever still waits then goes the usual way, with a
    look first (1.9.1.4).
+   Two phones sending in the same moment (1.9.1.5): every send says which copy it means to replace, `over`: the service's own
+   receivedAt from the last look or send (clOver), or 0 for "there was none". If another copy got there first the service
+   writes nothing and answers 409. Then this looks again, and the rules above decide. tryFp holds the last few sends whose
+   answer never came, newest first, and clKin adds what another tab of this phone sent, so its own copies never look like
+   another phone's. An answer with no receivedAt in it (a very old copy) means the next send goes without `over`.
    Restoring: the code typed on another phone fetches the copy, which then goes through the Restore sheet like a pasted
    code: every check (buRead, cleanText, hydrate) and the same confirm. Only then does this phone take on
    the cloud code and back up to it.
@@ -26,8 +31,11 @@ const CL_URL="https://saves.longlight.games/v1/burnrate/",CL_KEY="brn-cloud";
 const CL_ABC="23456789ABCDEFGHJKMNPQRSTUVWXYZ";   // no 0, 1, I, L or O to misread
 const CL_WAIT=15000,CL_RETRY=60000,CL_KEEPALIVE=60000;   // a keepalive request may carry about 64 KB at most
 const CL_LOOKED=3e5;   // how long one look at the cloud is trusted when the page closes
-let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false,clOkAt=0,clAway=0,clThere=null;   // clAway: times the page has come back into view; clThere: the other phone's backup, while the player decides
+const CL_TRIES=4;   // sends without an answer to remember
+let CL=null,clTimer=0,clBusy=false,clErr="",clDirty=false,clForce=false,clOkAt=0,clAway=0,clThere=null,clOver=null;   // clOver: receivedAt of the copy up there when last seen, 0 none, null not known; clAway: times the page has come back into view; clThere: the other phone's backup, while the player decides
 const clHex=v=>typeof v==="string"?v.replace(/[^0-9a-f]/g,"").slice(0,32):"";
+const clFps=v=>[...new Set(String(v).split(/[ ,]/))].filter(x=>/^[0-9a-f]{32}$/.test(x)).slice(0,CL_TRIES).join(" ");   // a list of fingerprints, as one text
+const clSeen=a=>a&&Number.isSafeInteger(a.receivedAt)&&a.receivedAt>0?a.receivedAt:null;
 const clNum=v=>typeof v==="number"&&isFinite(v)&&v>=0&&v<=8.64e15;
 function clClean(t){const c=String(t==null?"":t).toUpperCase().replace(/[^0-9A-Z]/g,"");
   return c.length===16&&[...c].every(ch=>CL_ABC.includes(ch))?c:null;}
@@ -38,9 +46,14 @@ function clNew(){let out="";while(out.length<16){const b=crypto.getRandomValues(
 function clState(){if(CL)return CL;let o=null;try{o=JSON.parse(localStorage.getItem(CL_KEY)||"null");}catch(e){}
   if(!o||typeof o!=="object"||Array.isArray(o))o={};
   CL={code:clClean(o.code),on:o.on===true,last:clNum(o.last)?o.last:0,fp:clHex(o.fp)};
-  if(o.tryFp)CL.tryFp=clHex(o.tryFp);
+  if(o.tryFp)CL.tryFp=clFps(o.tryFp);
   return CL;}
-function clStore(){try{localStorage.setItem(CL_KEY,JSON.stringify(clState()));}catch(e){}}
+/* another tab of this phone may have sent since this one read the key: its copies are this phone's own too */
+function clKin(){const c=clState();let o=null;try{o=JSON.parse(localStorage.getItem(CL_KEY)||"null");}catch(e){}
+  if(!o||!c.code||clClean(o.code)!==c.code)return;
+  const t=clFps([o.fp===c.fp?"":o.fp,c.tryFp,o.tryFp]);if(t)c.tryFp=t;}
+/* alone: this phone's copy is the one up there now, so older sends can be forgotten */
+function clStore(alone){if(!alone)clKin();try{localStorage.setItem(CL_KEY,JSON.stringify(clState()));}catch(e){}}
 /* cyrb128 of the backup without its time: spots a change, nothing more (the server checks every copy on its own) */
 function clFp(str){let h1=1779033703,h2=3144134277,h3=1013904242,h4=2773480762;
   for(let i=0;i<str.length;i++){const k=str.charCodeAt(i);h1=h2^Math.imul(h1^k,597399067);h2=h3^Math.imul(h2^k,2869860233);h3=h4^Math.imul(h3^k,951274213);h4=h1^Math.imul(h4^k,2716044179);}
@@ -50,11 +63,11 @@ const clFpOf=d=>clFp(JSON.stringify(Object.assign({},d,{at:0})));
 /* is the copy up there still the one this phone sent? true: yes, or there is none, or it can't be read (nothing to lose).
    An answer cut off half way throws, so the send tries again later */
 async function clLook(c){clOkAt=0;const r=await fetch(CL_URL+c.code,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
-  if(r.status===404){clOkAt=Date.now();return true;}
+  if(r.status===404){clOver=0;clOkAt=Date.now();return true;}
   if(!r.ok)throw new Error("cloud "+r.status);
   const a=await r.json();let d=null;try{const b=buRead(a&&a.code);d=b.kind==="full"?b.data:null;}catch(e){}
-  if(d){const f=clFpOf(d);if(f!==c.fp&&f!==c.tryFp){clThere=d;return false;}}
-  clOkAt=Date.now();return true;}
+  if(d){const f=clFpOf(d);clKin();if(f!==c.fp&&!(c.tryFp||"").includes(f)){clThere=d;return false;}}
+  clOver=clSeen(a);clOkAt=Date.now();return true;}
 const clBusyNow=()=>typeof buFiring==="function"&&buFiring();
 /* the save on this phone is being left alone (app/save.js savHeld): what's in memory isn't the game to send */
 const clHeld=()=>typeof savHeld==="function"&&savHeld();
@@ -73,13 +86,17 @@ async function clSend(leaving){clearTimeout(clTimer);clTimer=0;const c=clState()
   if(leaving&&(code.length>CL_KEEPALIVE||clBusy||Date.now()-clOkAt>CL_LOOKED))return;   // too big to go as the page closes, or not sure whose copy is up there: it goes next time
   if(!c.code){c.code=clNew();clStore();}
   clDirty=false;clBusy=true;const was=clForce,away=clAway;clForce=false;
-  try{if(!leaving&&!await clLook(c)){clErr="newer";toast("Another phone has a different game in your cloud backup. See Saves.",5000);return;}
-    c.tryFp=fp;clStore();
-    const r=await fetch(CL_URL+c.code,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({savedAt:Date.now(),code}),keepalive:leaving,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+  const other=()=>{clErr="newer";toast("Another phone has a different game in your cloud backup. See Saves.",5000);};
+  try{if(!leaving&&!await clLook(c)){other();return;}
+    c.tryFp=clFps([fp,c.tryFp]);clStore();
+    const r=await fetch(CL_URL+c.code,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({savedAt:Date.now(),code},clOver===null?null:{over:clOver})),keepalive:leaving,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+    /* another copy got there first, and nothing was written: look again now, or once the page is back */
+    if(r.status===409){clOkAt=0;if(!leaving&&!await clLook(c)){other();return;}}
     if(r.status===413){clErr="big";}
     else if(!r.ok)throw new Error("cloud "+r.status);
-    else{c.last=Date.now();c.fp=fp;delete c.tryFp;clOkAt=Date.now();clErr="";clStore();}}
-  catch(e){clDirty=true;clForce=was;clErr=navigator.onLine===false?"offline":"failed";if(!leaving)clTimer=setTimeout(()=>clSend(false),CL_RETRY);}
+    else{c.last=Date.now();c.fp=fp;delete c.tryFp;clErr="";clStore(true);
+      clOkAt=0;try{clOver=clSeen(await r.json());clOkAt=Date.now();}catch(e){}}}   // stored, but the answer was cut off: the next send looks first
+  catch(e){clDirty=true;clForce=was;clErr=navigator.onLine===false?"offline":"failed";if(!leaving||away!==clAway)clTimer=setTimeout(()=>clSend(false),CL_RETRY);}
   finally{clBusy=false;if(away!==clAway)clOkAt=0;clRender();}}   // answered after the page was away: not a fresh look
 
 /* ---- the Cloud backup block (the Saves and backups sheet) ---- */
@@ -136,7 +153,7 @@ async function clFind(text,err){const code=clClean(text);
   /* the copy is someone else's data until it passes every check: the Restore sheet reads it like a pasted code */
   buRestoreOpen();$("codeIn").value=backup;
   if(buRestore(backup||"\u0000",$("codeErr"))===true){const c=clState();
-    c.code=code;c.on=true;c.last=clNum(data.savedAt)?Math.min(data.savedAt,Date.now()):Date.now();c.fp=clFpOf(buRead(backup).data);delete c.tryFp;clThere=null;clErr="";clOkAt=Date.now();clStore();clRender();}}
+    c.code=code;c.on=true;c.last=clNum(data.savedAt)?Math.min(data.savedAt,Date.now()):Date.now();c.fp=clFpOf(buRead(backup).data);delete c.tryFp;clThere=null;clErr="";clOver=clSeen(data);clOkAt=Date.now();clStore(true);clRender();}}
 if(typeof document!=="undefined"){   // (check-savecode.js loads this file in node, with no page)
   document.addEventListener("click",async e=>{const t=e.target.closest&&e.target.closest("[data-cl],[data-cl-now],[data-cl-copy],[data-cl-restore],[data-cl-get],[data-cl-keep]");if(!t)return;const c=clState();
     if(t.dataset.cl!=null&&t.closest("[data-cl-seg]")){c.on=t.dataset.cl==="1";clErr="";clThere=null;clStore();if(c.on){clDirty=true;clSend(false);}clRender();}
